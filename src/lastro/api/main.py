@@ -2,10 +2,11 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from redis import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import create_engine, text
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from lastro.config import Settings, get_settings
+from lastro.db import engine
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,10 +17,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         body = {"status": "ok", "database": "ok", "queue": "ok"}
         try:
-            engine = create_engine(settings.database_url, pool_pre_ping=True)
             with engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
-            engine.dispose()
         except SQLAlchemyError:
             body["database"] = "indisponível"
         try:
