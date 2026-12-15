@@ -166,3 +166,50 @@ def nfe_xml():
 @pytest.fixture
 def pdf_bytes():
     return b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+@pytest.fixture
+def erp(client, db_session):
+    from lastro.erp_sim.client import ErpClient
+    from lastro.seed import seed_erp
+
+    seed_erp(db_session)
+    return ErpClient(client, "http://testserver/erp")
+
+
+@pytest.fixture
+def proc(db_session, erp):
+    from contextlib import nullcontext
+    from datetime import date
+
+    from lastro.pipeline.worker import Deps, process_document
+
+    deps = Deps(session_factory=lambda: nullcontext(db_session), erp=erp, company_cnpj="18473629000114",
+                today=date(2026, 12, 15))
+
+    def run(doc_id):
+        process_document(str(doc_id), deps=deps)
+        db_session.expire_all()
+
+    run.deps = deps
+    return run
+
+
+@pytest.fixture
+def make_doc(db_session):
+    def make(data: bytes, name="nota.xml"):
+        from lastro.ingestion import ingest
+        from lastro.models import Source
+
+        doc = ingest(db_session, data=data, filename=name, source=Source.upload, user=None).document
+        db_session.commit()
+        return doc
+
+    return make
+
+
+@pytest.fixture
+def erp_payables(client):
+    return lambda: client.get("/erp/payables").json()
+
+

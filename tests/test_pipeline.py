@@ -1,12 +1,9 @@
-from contextlib import nullcontext
-
 import pytest
 from sqlalchemy import select
 
-from lastro.erp_sim.client import ErpClient, ErpUnavailable
-from lastro.ingestion import ingest
-from lastro.models import AuditEvent, Check, ExtractedField, Source, Status
-from lastro.pipeline.worker import Deps, mark_failed_after_retries, process_document
+from lastro.erp_sim.client import ErpUnavailable
+from lastro.models import AuditEvent, Check, ExtractedField, Status
+from lastro.pipeline.worker import mark_failed_after_retries
 from tests.factories import build_nfe_xml
 
 XXE = b"<?xml version='1.0'?><!DOCTYPE x [<!ENTITY e SYSTEM 'file:///etc/passwd'>]><x>&e;</x>"
@@ -14,44 +11,6 @@ XXE = b"<?xml version='1.0'?><!DOCTYPE x [<!ENTITY e SYSTEM 'file:///etc/passwd'
 
 class SimulatedCrash(BaseException):
     """Simula o processo morrendo (não é uma exceção que o código possa tratar)."""
-
-
-@pytest.fixture
-def erp(client, db_session):
-    from lastro.seed import seed_erp
-
-    seed_erp(db_session)
-    return ErpClient(client, "http://testserver/erp")
-
-
-@pytest.fixture
-def proc(db_session, erp):
-    from datetime import date
-
-    deps = Deps(session_factory=lambda: nullcontext(db_session), erp=erp, company_cnpj="18473629000114",
-                today=date(2026, 12, 15))
-
-    def run(doc_id):
-        process_document(str(doc_id), deps=deps)
-        db_session.expire_all()
-
-    run.deps = deps
-    return run
-
-
-@pytest.fixture
-def make_doc(db_session):
-    def make(data: bytes, name="nota.xml"):
-        doc = ingest(db_session, data=data, filename=name, source=Source.upload, user=None).document
-        db_session.commit()
-        return doc
-
-    return make
-
-
-@pytest.fixture
-def erp_payables(client):
-    return lambda: client.get("/erp/payables").json()
 
 
 def _transitions(session, doc):
