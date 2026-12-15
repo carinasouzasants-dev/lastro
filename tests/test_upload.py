@@ -58,8 +58,8 @@ def test_lixo_e_recusado(analista):
 
 
 def test_xml_quebrado_e_recusado(analista):
-    r = _send(analista, ("nota.xml", b"<nfe><sem fim", "application/xml"))
-    assert r.json()["recusados"][0]["motivo"] == "Não é PDF nem XML."
+    r = _send(analista, ("nota.xml", b"<?xml version='1.0'?><nfeProc><NFe><sem fim", "application/xml"))
+    assert r.json()["recusados"][0]["motivo"] == "XML malformado: o arquivo está incompleto ou com tags quebradas."
 
 
 def test_xml_com_entidade_externa_e_aceito_e_falha_depois(analista):

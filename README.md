@@ -147,7 +147,7 @@ cd web && npm ci && npm run dev                                  # terminal 3, e
 ## 🧪 Testes
 
 ```bash
-pytest                      # 130 testes, com Postgres de verdade
+pytest                      # 137 testes, com Postgres de verdade
 cd web && npm test          # 17 testes da interface
 cd e2e && npx playwright test   # o fluxo inteiro no navegador, com o sistema rodando
 ```

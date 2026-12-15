@@ -1,4 +1,5 @@
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Literal
@@ -14,8 +15,10 @@ from lastro.audit import record
 from lastro.models import DocType, Document, Source, Status, User
 from lastro.storage import save_original
 
+MALFORMED = "XML malformado: o arquivo está incompleto ou com tags quebradas."
 
-def sniff(data: bytes) -> Literal["pdf", "xml"] | None:
+
+def sniff(data: bytes) -> Literal["pdf", "xml", "xml_malformado"] | None:
     if data.startswith(b"%PDF-"):
         return "pdf"
     head = data.lstrip(b"\xef\xbb\xbf").lstrip()
@@ -27,7 +30,8 @@ def sniff(data: bytes) -> Literal["pdf", "xml"] | None:
         # É XML, mas usa recursos proibidos. Entra, e o processamento recusa com o motivo.
         return "xml"
     except ParseError:
-        return None
+        # Começa como XML (declaração ou tag com nome), mas não fecha: é XML quebrado, não "outro tipo".
+        return "xml_malformado" if re.match(rb"<(\?xml|[A-Za-z_])", head) else None
     return "xml"
 
 
@@ -46,6 +50,8 @@ def ingest(session: Session, *, data: bytes, filename: str, source: Source, user
     kind = sniff(data)
     if kind is None:
         raise ValueError("Não é PDF nem XML.")
+    if kind == "xml_malformado":
+        raise ValueError(MALFORMED)
     sha = hashlib.sha256(data).hexdigest()
     existing = session.scalars(select(Document).where(Document.sha256 == sha)).one_or_none()
     if existing is not None:
