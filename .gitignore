@@ -12,3 +12,4 @@ web/*.tsbuildinfo
 test-results/
 playwright-report/
 dump.rdb
+e2e/node_modules/

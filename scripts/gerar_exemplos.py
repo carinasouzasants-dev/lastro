@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.factories import build_nfe_xml  # noqa: E402
+from tests.factories import build_nfe_xml
 
 OUT = Path(__file__).resolve().parents[1] / "examples"
 
