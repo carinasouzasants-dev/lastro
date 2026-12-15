@@ -17,6 +17,7 @@ test("da nota recebida ao lançamento no ERP", async ({ page, request }) => {
 
   await page.getByTestId("upload-input").setInputFiles([BOA, OUTRA_EMPRESA, SEM_CADASTRO]);
   await expect(page.getByText("3 documento(s) recebido(s)")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(4); // cabeçalho + 3 documentos
   await expect(page.getByText("Processando")).toHaveCount(0, { timeout: 30_000 });
 
   await page.getByRole("tab", { name: /Lançados/ }).click();
@@ -58,8 +59,10 @@ test("NFS-e escaneada: o modelo erra um dígito, a pessoa corrige e aprova", asy
   const input = page.getByLabel("Novo valor para Valor do serviço");
   await input.fill("2.190,00");
   await input.press("Enter");
-  await expect(page.getByText("O que precisa de atenção")).toHaveCount(0);
+  // escaneado: a pessoa conferiu, então a única pendência que sobra é a de conferir o escaneado
+  await expect(page.getByText("Não achei no documento")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Aprovar e lançar" }).click();
+  await page.getByRole("button", { name: "Confirmar lançamento" }).click();
   await expect(page.getByText("Lançado").first()).toBeVisible({ timeout: 30_000 });
 });

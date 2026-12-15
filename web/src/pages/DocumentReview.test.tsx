@@ -39,9 +39,45 @@ test("corrigir envia o valor e mostra o erro da API", async () => {
   expect(await screen.findByText("Valor inválido para valor do serviço.")).toBeInTheDocument();
 });
 
+test("aprovar pede confirmação antes de lançar", async () => {
+  const fetchMock = vi.fn();
+  globalThis.fetch = fetchMock as typeof fetch;
+  render(<DocumentReview doc={doc} onChange={() => {}} onBack={() => {}} />);
+  await userEvent.click(screen.getByRole("button", { name: "Aprovar e lançar" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getByText(/Lançar no ERP a nota 4821 de CONTABILIDADE RIBEIRO & SÁ LTDA\?/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+  expect(screen.queryByText(/Lançar no ERP/)).toBeNull();
+});
+
+test("a tecla A não aprova", async () => {
+  const fetchMock = vi.fn();
+  globalThis.fetch = fetchMock as typeof fetch;
+  render(<DocumentReview doc={doc} onChange={() => {}} onBack={() => {}} />);
+  await userEvent.keyboard("a");
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("não consta no documento limpa o campo", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(respond(200, doc));
+  globalThis.fetch = fetchMock as typeof fetch;
+  render(<DocumentReview doc={doc} onChange={() => {}} onBack={() => {}} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Valor do serviço/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Corrigir campo" }));
+  await userEvent.click(screen.getByRole("button", { name: "Não consta no documento" }));
+  expect(fetchMock).toHaveBeenCalledWith("/api/documents/d1/campos/valor_servico", expect.objectContaining({ body: JSON.stringify({ valor: "" }) }));
+});
+
+test("tipo que o sistema não lê não mostra aprovar", () => {
+  render(<DocumentReview doc={{ ...doc, tipo: "boleto" }} onChange={() => {}} onBack={() => {}} />);
+  expect(screen.queryByRole("button", { name: "Aprovar e lançar" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Reprocessar" })).toBeInTheDocument();
+});
+
 test("aprovar recusado mostra o motivo", async () => {
   globalThis.fetch = vi.fn().mockResolvedValue(respond(409, { detail: "Não dá para aprovar: A nota é para outra empresa (27.361.584/0001-87)." })) as typeof fetch;
   render(<DocumentReview doc={doc} onChange={() => {}} onBack={() => {}} />);
-  await userEvent.click(screen.getByRole("button", { name: /Aprovar e lançar/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Aprovar e lançar" }));
+  await userEvent.click(screen.getByRole("button", { name: "Confirmar lançamento" }));
   expect(await screen.findByText(/Não dá para aprovar/)).toBeInTheDocument();
 });

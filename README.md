@@ -87,13 +87,13 @@ Tudo certo → lança sozinho      Algo errado → revisão, com o motivo
 
 Este é o momento em que a IA e a pessoa trabalham juntas.
 
-Na NFS-e escaneada abaixo, o modelo leu **R$ 2.910,00** no valor do serviço. O documento diz **R$ 2.190,00**. Como o valor lido não existe na página, o campo fica sem caixa, em âmbar, e o documento não é lançado.
+Na NFS-e escaneada abaixo, o modelo leu **R$ 2.910,00** no valor do serviço. O documento diz **R$ 2.190,00**. Como o valor lido não existe na página, o campo fica sem caixa, em âmbar, e o documento não é lançado. Documento escaneado nunca é lançado sozinho: o OCR pode errar do mesmo jeito que o modelo, então uma pessoa sempre confere.
 
 <p align="center">
 <img src="docs/images/revisao-escaneada.png" width="90%" alt="Revisão: PDF escaneado com as caixas de cada campo e o valor do serviço sem evidência" />
 </p>
 
-A pessoa corrige o valor no próprio campo (atalho `E`) e aprova (atalho `A`).
+A pessoa corrige o valor no próprio campo (atalho `E`) e aprova. Lançar no ERP não tem volta, então aprovar sempre pede confirmação. Se o modelo inventou um campo que não existe, ela marca "não consta no documento".
 
 <p align="center">
 <img src="docs/images/corrigindo-campo.png" width="90%" alt="Corrigindo o valor do serviço" />
@@ -127,8 +127,10 @@ Recebido → Lido → Classificado → Extraído → Validado → Conferido
 A decisão de lançar sozinho **não usa confiança declarada pelo modelo**. O modelo nem devolve uma. Um documento só segue se:
 
 1. os campos obrigatórios foram lidos;
-2. cada valor lido foi achado no documento;
-3. todas as validações que bloqueiam passaram.
+2. cada valor lido foi achado no documento, e o valor a pagar está junto do rótulo dele;
+3. na NFS-e, o valor líquido bate com o serviço menos as retenções;
+4. o documento não é escaneado;
+5. todas as validações que bloqueiam passaram.
 
 ---
 
@@ -137,6 +139,8 @@ A decisão de lançar sozinho **não usa confiança declarada pelo modelo**. O m
 | Risco | O que o Lastro faz |
 |---|---|
 | O modelo inventa ou erra um dígito | O valor precisa ser achado na página. Sem evidência, vai para revisão |
+| O modelo pega um número que existe, mas no lugar errado | O valor a pagar precisa estar junto do rótulo dele, e o líquido da NFS-e precisa fechar com o serviço menos as retenções |
+| O OCR lê errado | Documento escaneado sempre passa por uma pessoa |
 | O documento tenta dar ordens ao modelo | O texto vai isolado em `<documento>`, tratado como dado, e o grounding barra o valor inventado |
 | A mesma nota chega em dois arquivos | A chave de acesso (NF-e) ou CNPJ + número (NFS-e) identifica a nota, e o ERP recebe a mesma chave de idempotência |
 | O Gemini fica fora do ar | Até 4 tentativas com espera; depois disso, revisão com o motivo. A fila não trava |
@@ -182,8 +186,8 @@ Monolito modular, com processamento em fila. É como a maioria das empresas faz,
 # 🧪 Testes
 
 ```bash
-pytest                          # 226 testes, com Postgres de verdade e OCR
-cd web && npm test              # 23 testes da interface
+pytest                          # 243 testes, com Postgres de verdade e OCR
+cd web && npm test              # 27 testes da interface
 cd e2e && npx playwright test   # o fluxo inteiro no navegador, com o sistema rodando
 ```
 

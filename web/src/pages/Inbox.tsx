@@ -59,8 +59,8 @@ export function Inbox({ onOpen, onCounts }: { onOpen: (id: string) => void; onCo
       r.aceitos.filter((a) => a.duplicado).forEach((a) =>
         next.push({ tone: "warn", text: `${a.filename} já tinha sido recebido. Nada foi criado de novo.` }));
       r.recusados.forEach((x) => next.push({ tone: "bad", text: `${x.filename}: ${x.motivo}` }));
+      await load(); // a lista já aparece com os documentos novos quando o aviso surge
       setNotices(next);
-      await load();
     } catch (e) {
       setNotices([{ tone: "bad", text: e instanceof ApiError ? e.message : "Falha no envio." }]);
     } finally {

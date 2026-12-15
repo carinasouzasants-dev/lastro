@@ -34,11 +34,13 @@ export function DocumentReview({ doc, onChange, onBack }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
 
   const byName = useMemo(() => Object.fromEntries(doc.campos.map((f) => [f.nome, f])), [doc.campos]);
   const warn = useMemo(() => new Set(doc.validacoes.filter((v) => !v.passou && v.bloqueia).flatMap((v) => v.campos)), [doc.validacoes]);
   const canEdit = doc.status === "EM_REVISAO";
+  const readable = doc.tipo === "nfse" || doc.tipo === "nfe_pdf";
 
   function startEdit(nome: string | null) {
     if (!nome || !canEdit || !byName[nome]) return;
@@ -48,11 +50,11 @@ export function DocumentReview({ doc, onChange, onBack }: {
     setFieldError(null);
   }
 
-  async function save() {
+  async function save(value: string = draft) {
     if (!editing) return;
     setBusy(true);
     try {
-      onChange(await api.patchField(doc.id, editing, draft));
+      onChange(await api.patchField(doc.id, editing, value));
       setEditing(null);
       setFieldError(null);
     } catch (e) {
@@ -62,9 +64,22 @@ export function DocumentReview({ doc, onChange, onBack }: {
     }
   }
 
+  async function reprocess() {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await api.reprocess(doc.id));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Não foi possível reprocessar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function approve() {
     setBusy(true);
     setError(null);
+    setConfirming(false);
     try {
       onChange(await api.approve(doc.id));
     } catch (e) {
@@ -89,9 +104,9 @@ export function DocumentReview({ doc, onChange, onBack }: {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Só "E" tem atalho. Lançar no ERP não tem volta, então aprovar é sempre botão com confirmação.
+      if (typing(e) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || editing || discarding || confirming) return;
       if (e.key === "e" || e.key === "E") { e.preventDefault(); startEdit(selected); }
-      if ((e.key === "a" || e.key === "A") && canEdit && !busy) { e.preventDefault(); void approve(); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -168,7 +183,12 @@ export function DocumentReview({ doc, onChange, onBack }: {
                               onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
                               className="h-8 w-full rounded-sm border border-blue px-2 text-[13px]" />
                             {fieldError && <p role="alert" className="mt-1 text-[12px] text-bad">{fieldError}</p>}
-                            <p className="mt-1 text-[11.5px] text-ink-3">Enter salva, Esc cancela.</p>
+                            <div className="mt-1 flex items-center justify-between">
+                              <p className="text-[11.5px] text-ink-3">Enter salva, Esc cancela.</p>
+                              <button type="button" onClick={() => void save("")} className="text-[12px] text-blue hover:underline">
+                                Não consta no documento
+                              </button>
+                            </div>
                           </form>
                         )}
                       </div>
@@ -219,16 +239,35 @@ export function DocumentReview({ doc, onChange, onBack }: {
               </div>
             </form>
           )}
-          {canEdit && !discarding && (
+          {canEdit && confirming && (
+            <div className="space-y-2 border-t border-line bg-[#fafbfc] px-5 py-3">
+              <p className="text-[13px]">
+                Lançar no ERP a nota {doc.numero} de {doc.fornecedor}? Depois de lançada, ela não pode ser descartada.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setConfirming(false)} className="h-8 px-3 text-[13px] text-ink-2">Cancelar</button>
+                <button type="button" autoFocus disabled={busy} onClick={() => void approve()}
+                  className="h-8 rounded-sm bg-blue px-3.5 text-[13px] font-medium text-white disabled:opacity-60">Confirmar lançamento</button>
+              </div>
+            </div>
+          )}
+          {canEdit && !readable && !discarding && (
+            <div className="flex justify-end gap-2 border-t border-line bg-[#fafbfc] px-5 py-3">
+              <button type="button" onClick={() => setDiscarding(true)} className="mr-auto h-8 px-2 text-[13px] text-ink-2">Descartar</button>
+              <button type="button" disabled={busy} onClick={() => void reprocess()}
+                className="h-8 rounded-sm bg-blue px-3.5 text-[13px] font-medium text-white disabled:opacity-60">Reprocessar</button>
+            </div>
+          )}
+          {canEdit && readable && !discarding && !confirming && (
             <div className="flex justify-end gap-2 border-t border-line bg-[#fafbfc] px-5 py-3">
               <button type="button" onClick={() => setDiscarding(true)} className="mr-auto h-8 px-2 text-[13px] text-ink-2">Descartar</button>
               <button type="button" disabled={!selected} onClick={() => startEdit(selected)} aria-label="Corrigir campo" aria-keyshortcuts="E"
                 className="flex h-8 items-center gap-1.5 rounded-sm border border-line bg-white px-3.5 text-[13px] font-medium disabled:opacity-50">
                 Corrigir campo <kbd className="rounded-[3px] border border-b-2 border-line px-1 font-mono text-[11px] text-ink-3">E</kbd>
               </button>
-              <button type="button" disabled={busy} onClick={() => void approve()} aria-label="Aprovar e lançar" aria-keyshortcuts="A"
-                className="flex h-8 items-center gap-1.5 rounded-sm bg-blue px-3.5 text-[13px] font-medium text-white disabled:opacity-60">
-                Aprovar e lançar <kbd className="rounded-[3px] border border-[#5577b0] px-1 font-mono text-[11px] text-[#c9d6ee]">A</kbd>
+              <button type="button" disabled={busy} onClick={() => setConfirming(true)}
+                className="flex h-8 items-center rounded-sm bg-blue px-3.5 text-[13px] font-medium text-white disabled:opacity-60">
+                Aprovar e lançar
               </button>
             </div>
           )}
