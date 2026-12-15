@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -18,6 +19,9 @@ class Settings(BaseSettings):
     session_hours: int = 8
     env: str = "local"
     web_dist: Path | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    llm_provider: Literal["gemini", "fake"] = "gemini"
 
     @property
     def is_local(self) -> bool:
