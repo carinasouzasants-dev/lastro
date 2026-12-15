@@ -141,3 +141,24 @@ def test_sem_login(client, doc_lancado):
     assert client.get("/api/documents").status_code == 401
     assert client.get(f"/api/documents/{doc_lancado.id}/arquivo").status_code == 401
     assert isinstance(UUID(str(doc_lancado.id)), UUID)
+
+
+def test_download_com_nome_fora_do_latin1(analista, make_doc, db_session):
+    doc = make_doc(build_nfe_xml(numero=7), "Łódź 発注.xml")
+    r = analista.get(f"/api/documents/{doc.id}/arquivo")
+    assert r.status_code == 200
+    cd = r.headers["content-disposition"]
+    assert cd.startswith("attachment") and "filename*=UTF-8''%C5%81%C3%B3d%C5%BA%20%E7%99%BA%E6%B3%A8.xml" in cd
+
+
+def test_download_que_falha_nao_fica_na_auditoria(analista, make_doc, db_session):
+    import os
+
+    from lastro.config import get_settings
+
+    doc = make_doc(build_nfe_xml(numero=8))
+    os.remove(get_settings().upload_dir / doc.storage_path)
+    r = analista.get(f"/api/documents/{doc.id}/arquivo")
+    assert r.status_code == 410
+    events = db_session.scalars(select(AuditEvent.event).where(AuditEvent.document_id == doc.id)).all()
+    assert "download" not in events

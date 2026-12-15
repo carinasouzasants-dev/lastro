@@ -147,3 +147,39 @@ def test_falha_definitiva_nao_mexe_em_lancado(proc, make_doc):
     proc(doc.id)
     mark_failed_after_retries(str(doc.id), ErpUnavailable("x"), deps=proc.deps)
     assert doc.status == Status.LANCADO
+
+
+def test_mesma_nfe_em_outro_arquivo_nao_lanca_duas_vezes(proc, make_doc, erp_payables):
+    primeiro = make_doc(build_nfe_xml(com_proc=True))
+    segundo = make_doc(build_nfe_xml(com_proc=False), "mesma_nota_sem_envelope.xml")
+    assert primeiro.sha256 != segundo.sha256
+    proc(primeiro.id)
+    proc(segundo.id)
+    assert primeiro.status == Status.LANCADO
+    assert segundo.status == Status.EM_REVISAO
+    assert segundo.status_reason == "Esta NF-e já foi recebida em outro documento (nota 118204)."
+    assert len(erp_payables()) == 1
+
+
+def test_nfe_descartada_nao_impede_nova(proc, make_doc, db_session, erp_payables):
+    from lastro.states import transition
+
+    primeiro = make_doc(build_nfe_xml(com_proc=True, destinatario_cnpj="27361584000187"))
+    proc(primeiro.id)
+    transition(db_session, primeiro, Status.DESCARTADO, reason="era de outra filial")
+    db_session.commit()
+    segundo = make_doc(build_nfe_xml(com_proc=False))
+    proc(segundo.id)
+    assert segundo.status == Status.LANCADO and len(erp_payables()) == 1
+
+
+def test_chave_da_nfe_e_a_chave_de_idempotencia(proc, make_doc, erp_payables, client):
+    doc = make_doc(build_nfe_xml())
+    proc(doc.id)
+    # Mesmo que dois documentos cheguem ao lançamento, o ERP recebe a mesma chave para a mesma NF-e.
+    from tests.factories import make_access_key
+    body = erp_payables()[0]
+    r = client.post("/erp/payables", json={k: body[k] for k in ("supplier_cnpj", "document_number", "amount",
+                                                                  "due_date", "issued_at")},
+                    headers={"Idempotency-Key": "nfe:" + make_access_key("09182736000100", 1, 118204)})
+    assert r.status_code == 200 and r.json()["id"] == body["id"]

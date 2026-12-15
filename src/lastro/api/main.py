@@ -7,6 +7,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm.exc import StaleDataError
 
 from lastro.api.documents import router as documents_router
 from lastro.auth.routes import router as auth_router
@@ -20,6 +21,11 @@ WEB_DIST = Path(__file__).resolve().parents[3] / "web" / "dist"
 def create_app(settings: Settings | None = None, *, serve_web: bool = True) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Lastro", version="0.1.0")
+    @app.exception_handler(StaleDataError)
+    def _stale(request, exc):
+        return JSONResponse({"detail": "O documento mudou enquanto você agia. Recarregue a página e tente de novo."},
+                            status_code=409)
+
     app.include_router(auth_router)
     app.include_router(erp_router)
     app.include_router(documents_router)

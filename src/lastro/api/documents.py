@@ -1,5 +1,6 @@
 import re
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
@@ -125,8 +126,8 @@ def list_documents(user: CurrentUser, session: SessionDep,
     return DocumentList(itens=[_row(d, fields[d.id]) for d in docs], total=contagem[aba], contagem=contagem)
 
 
-def _get(session, document_id: UUID) -> Document:
-    doc = session.get(Document, document_id)
+def _get(session, document_id: UUID, *, lock: bool = False) -> Document:
+    doc = session.get(Document, document_id, with_for_update=lock, populate_existing=lock)
     if doc is None:
         raise HTTPException(404, "Documento não encontrado.")
     return doc
@@ -159,12 +160,17 @@ def get_document(document_id: UUID, user: CurrentUser, session: SessionDep) -> D
 @router.get("/{document_id}/arquivo")
 def download(document_id: UUID, user: CurrentUser, session: SessionDep) -> Response:
     doc = _get(session, document_id)
+    try:
+        data = read_original(doc.storage_path)
+    except FileNotFoundError as e:
+        raise HTTPException(410, "O arquivo original não está mais disponível no servidor.") from e
     media = "application/pdf" if doc.doc_type == DocType.pdf else "application/xml"
-    safe = re.sub(r'[^\w.\- ]', "_", doc.filename)
+    ascii_name = re.sub(r"[^\w.\- ]", "_", doc.filename, flags=re.ASCII) or "documento"
+    disposition = f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(doc.filename, safe='')}"
     record(session, event="download", document=doc, actor=user)
     session.commit()
-    return Response(read_original(doc.storage_path), media_type=media, headers={
-        "Content-Disposition": f'attachment; filename="{safe}"', "X-Content-Type-Options": "nosniff"})
+    return Response(data, media_type=media, headers={
+        "Content-Disposition": disposition, "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/{document_id}/descartar", response_model=DocumentDetail)
@@ -172,7 +178,7 @@ def discard(document_id: UUID, body: DiscardIn, user: CurrentUser, session: Sess
     reason = body.motivo.strip()
     if not reason:
         raise HTTPException(422, "Diga por que o documento está sendo descartado.")
-    doc = _get(session, document_id)
+    doc = _get(session, document_id, lock=True)
     if doc.status == Status.LANCADO:
         raise HTTPException(409, "Documento já lançado não pode ser descartado.")
     if doc.status == Status.DESCARTADO:
@@ -184,7 +190,7 @@ def discard(document_id: UUID, body: DiscardIn, user: CurrentUser, session: Sess
 
 @router.post("/{document_id}/reprocessar", response_model=DocumentDetail)
 def reprocess(document_id: UUID, user: CurrentUser, session: SessionDep, queue: EnqueuerDep) -> DocumentDetail:
-    doc = _get(session, document_id)
+    doc = _get(session, document_id, lock=True)
     if doc.status != Status.FALHOU:
         raise HTTPException(409, "Só é possível reprocessar documentos que falharam.")
     transition(session, doc, Status.RECEBIDO, actor=user)

@@ -50,6 +50,8 @@ def process_document(document_id: str, *, deps: Deps | None = None) -> None:
             log.warning("documento %s não existe; nada a fazer", document_id)
             return
         while (stage := stages.STAGES.get(doc.status)) is not None:
+            # Cada etapa começa com o documento relido e travado: outro worker ou uma ação na tela
+            # espera, em vez de agir sobre um estado velho.
             before = doc.status
             try:
                 stage(session, doc, deps)
@@ -67,6 +69,9 @@ def process_document(document_id: str, *, deps: Deps | None = None) -> None:
                     session.commit()
                 return
             if doc.status == before:  # proteção: etapa que não avançou não pode girar para sempre
+                return
+            doc = _load(session, document_id)
+            if doc is None:
                 return
 
 
