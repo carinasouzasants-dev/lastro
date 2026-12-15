@@ -10,6 +10,9 @@ RUN npm run build
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 WEB_DIST=/app/web/dist UPLOAD_DIR=/app/data/uploads
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 1000 lastro
 COPY pyproject.toml ./
 COPY src/ src/
