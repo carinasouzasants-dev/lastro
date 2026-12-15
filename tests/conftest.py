@@ -22,7 +22,7 @@ def app(db_session, fila):
     from lastro.models import Role, User
     from lastro.pipeline.queue import get_enqueuer
 
-    application = create_app()
+    application = create_app(serve_web=False)
 
     def _session():
         yield db_session
