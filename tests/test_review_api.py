@@ -18,8 +18,8 @@ def em_revisao_sem_evidencia(run, make_doc):
 
 @pytest.fixture
 def outra_empresa(run, make_doc):
-    doc = make_doc(build_nfse_pdf(tomador_cnpj="27.361.584/0001-87", numero="9"), "nfse.pdf")
-    run(doc.id, FakeProvider(responder({**NFSE_OK, "numero": "9", "destinatario_cnpj": "27.361.584/0001-87"})))
+    doc = make_doc(build_nfse_pdf(tomador_cnpj="27.361.584/0001-87", numero="903"), "nfse.pdf")
+    run(doc.id, FakeProvider(responder({**NFSE_OK, "numero": "903", "destinatario_cnpj": "27.361.584/0001-87"})))
     assert doc.status == Status.EM_REVISAO
     return doc
 

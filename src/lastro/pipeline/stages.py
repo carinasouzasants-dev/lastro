@@ -11,14 +11,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from lastro.checks.nfe import CheckResult, check_nfe
-from lastro.checks.pdf import pdf_checks
+from lastro.checks.pdf import PAYABLE, PAYABLE_LABELS, pdf_checks
 from lastro.classification import classify
 from lastro.erp_sim.client import ErpRejected, PayableIn
 from lastro.extraction.extract import extract_document
 from lastro.extraction.prompts import CLASSIFY_VERSION, PROMPT_VERSIONS, build_classify_prompt
 from lastro.extraction.schemas import KINDS, LABELS, Classificacao
-from lastro.grounding import locate
-from lastro.llm.provider import LlmBadOutput, LlmNotConfigured, LlmUnavailable
+from lastro.grounding import locate, near_label
+from lastro.llm.provider import LlmBadOutput, LlmNotConfigured
 from lastro.llm.recorder import call_llm
 from lastro.models import Check, DocType, Document, ExtractedField, FieldSource, Status
 from lastro.nfe.parse import InvalidNFe, NFeData, looks_like_nfe, parse_nfe_xml
@@ -51,8 +51,8 @@ def _classifier(session: Session, doc: Document, deps: "Deps"):
         try:
             r = call_llm(session, deps.llm, prompt=build_classify_prompt(text), schema=Classificacao,
                          purpose="classificacao", prompt_version=CLASSIFY_VERSION, document_id=doc.id)
-        except (LlmNotConfigured, LlmUnavailable, LlmBadOutput):
-            return "outro"
+        except (LlmNotConfigured, LlmBadOutput):
+            return "outro"  # LlmUnavailable sobe: é passageiro, o RQ tenta de novo
         return r.data["tipo"]
 
     return ask
@@ -74,7 +74,10 @@ def _extract_pdf(session: Session, doc: Document, deps: "Deps") -> None:
     existing = {f.name: f for f in session.scalars(select(ExtractedField).where(ExtractedField.document_id == doc.id))}
     version = PROMPT_VERSIONS[doc.doc_type]
     for v in values:
-        ev = locate(pdf, value=v.value, quote=v.quote, kind=v.kind, label=LABELS[v.name]) if v.value else None
+        hint = PAYABLE_LABELS[doc.doc_type] if v.name == PAYABLE[doc.doc_type] else LABELS[v.name]
+        ev = locate(pdf, value=v.value, quote=v.quote, kind=v.kind, label=hint) if v.value else None
+        if ev and v.name == PAYABLE[doc.doc_type] and not near_label(pdf, ev, PAYABLE_LABELS[doc.doc_type]):
+            ev = None  # o valor a pagar precisa estar junto do rótulo dele, não em qualquer lugar da página
         f = existing.get(v.name) or ExtractedField(document_id=doc.id, name=v.name, source=FieldSource.modelo)
         if f.source == FieldSource.pessoa:
             continue  # o que a pessoa corrigiu não é sobrescrito por um reprocessamento
@@ -187,11 +190,15 @@ def nfse_duplicate_check(session: Session, doc: Document, cnpj: str, numero: str
 def run_pdf_checks(session: Session, doc: Document, deps: "Deps") -> list[CheckResult]:
     rows = session.scalars(select(ExtractedField).where(ExtractedField.document_id == doc.id)).all()
     fields = {f.name: f.value for f in rows if f.value}
-    without = [f.name for f in rows if f.value and f.source == FieldSource.modelo and not f.evidence]
+    # A série de um DANFE é conferida pela chave de acesso (chave_coerente); sozinha, "1" não prova nada.
+    verified_by_key = {"serie"} if doc.doc_type == DocType.nfe_pdf else set()
+    without = [f.name for f in rows
+               if f.value and f.source == FieldSource.modelo and not f.evidence and f.name not in verified_by_key]
     cnpj = fields.get("emitente_cnpj")
     supplier = deps.erp.get_supplier(cnpj) if cnpj and len(cnpj) == 14 else None
+    ocr = any(p.ocr for p in load_pdf(doc.sha256, doc.storage_path).pages)
     results = pdf_checks(doc.doc_type, fields, without_evidence=sorted(without, key=_FIELD_ORDER.index),
-                         company_cnpj=deps.company_cnpj, supplier=supplier, today=deps.today or date.today())
+                         company_cnpj=deps.company_cnpj, supplier=supplier, today=deps.today or date.today(), ocr=ocr)
     if doc.doc_type == DocType.nfe_pdf and fields.get("chave"):
         results.append(nfe_duplicate_check(session, doc, fields["chave"], fields.get("numero", "")))
     elif doc.doc_type == DocType.nfse and cnpj and fields.get("numero"):

@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from lastro.audit import record
+from lastro.checks.pdf import HUMAN_CONFIRMS
 from lastro.extraction.extract import normalize
 from lastro.extraction.schemas import KINDS, LABELS
 from lastro.models import Document, ExtractedField, FieldSource, Status, User
@@ -18,10 +19,10 @@ class ReviewError(Exception):
         self.status = status
 
 
-def revalidate(session: Session, doc: Document, deps) -> Decision:
+def revalidate(session: Session, doc: Document, deps, *, human_confirmed: bool = False) -> Decision:
     results = compute_checks(session, doc, deps)
     save_checks(session, doc, results)
-    d = decide(results)
+    d = decide([r for r in results if not (human_confirmed and r.code in HUMAN_CONFIRMS)])
     doc.status_reason = "; ".join(d.reasons) or None
     session.flush()
     return d
@@ -53,7 +54,7 @@ def correct_field(session: Session, doc: Document, name: str, raw: str, user: Us
 def approve(session: Session, doc: Document, user: User, deps) -> None:
     if doc.status != Status.EM_REVISAO:
         raise ReviewError(409, "Só dá para aprovar documentos em revisão.")
-    d = revalidate(session, doc, deps)
+    d = revalidate(session, doc, deps, human_confirmed=True)
     if not d.launch:
         raise ReviewError(409, "Não dá para aprovar: " + "; ".join(d.reasons))
     transition(session, doc, Status.APROVADO, actor=user)

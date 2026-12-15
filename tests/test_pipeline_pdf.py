@@ -37,7 +37,7 @@ def test_valor_com_digito_trocado_vai_para_revisao(run, make_doc, erp_payables):
     doc = make_doc(build_nfse_pdf(), "nfse.pdf")
     run(doc.id, FakeProvider(responder({**NFSE_OK, "valor_servico": "R$ 4.810,00"})))
     assert doc.status == Status.EM_REVISAO
-    assert doc.status_reason == "Não achei no documento: valor do serviço (R$ 4.810,00)."
+    assert doc.status_reason.startswith("Não achei no documento: valor do serviço (R$ 4.810,00).")
     assert erp_payables() == []
 
 
@@ -138,3 +138,69 @@ def test_escaneado_tem_caixas(run, make_doc, db_session):
     f = _fields(db_session, doc)
     assert f["valor_servico"].page == 0 and f["valor_servico"].bbox is not None
     assert f["emitente_cnpj"].evidence is not None
+
+
+# --- Correções da revisão final ---
+
+def test_liquido_ausente_nao_lanca_pelo_bruto(run, make_doc, erp_payables):
+    doc = make_doc(build_nfse_pdf(), "nfse.pdf")
+    run(doc.id, FakeProvider(responder({**NFSE_OK, "valor_liquido": None})))
+    assert doc.status == Status.EM_REVISAO and "valor líquido" in doc.status_reason
+    assert erp_payables() == []
+
+
+def test_liquido_igual_ao_bruto_com_retencoes_bloqueia(run, make_doc, erp_payables):
+    doc = make_doc(build_nfse_pdf(), "nfse.pdf")
+    run(doc.id, FakeProvider(responder({**NFSE_OK, "valor_liquido": "R$ 4.180,00"})))
+    assert doc.status == Status.EM_REVISAO
+    assert "Valor líquido (R$ 4.180,00) não confere com serviço menos retenções (R$ 4.033,70)." in doc.status_reason
+    assert erp_payables() == []
+
+
+def test_valor_zero_nao_e_lancado(run, make_doc, erp_payables):
+    pdf = build_nfse_pdf(valor_servico="0,00", valor_liquido="0,00", iss_retido="0,00", irrf="0,00",
+                         total_retencoes="0,00")
+    doc = make_doc(pdf, "nfse.pdf")
+    run(doc.id, FakeProvider(responder({**NFSE_OK, "valor_servico": "R$ 0,00", "valor_liquido": "R$ 0,00",
+                                        "iss_retido": "R$ 0,00", "irrf": "R$ 0,00"})))
+    assert doc.status == Status.EM_REVISAO and "O valor a pagar precisa ser maior que zero." in doc.status_reason
+
+
+def test_danfe_com_total_e_produtos_trocados(run, make_doc, erp_payables):
+    pdf = build_danfe_pdf(valor_produtos="36.400,00", valor_total="38.150,00")
+    doc = make_doc(pdf, "danfe.pdf")
+    run(doc.id, FakeProvider(responder({**DANFE_OK, "valor_total": "R$ 36.400,00", "valor_produtos": "R$ 38.150,00"})))
+    assert doc.status == Status.EM_REVISAO and "valor total" in doc.status_reason
+    assert erp_payables() == []
+
+
+def test_documento_escaneado_sempre_passa_por_uma_pessoa(run, make_doc, erp_payables):
+    import shutil
+
+    if shutil.which("tesseract") is None:
+        pytest.skip("Tesseract não instalado")
+    doc = make_doc(scan(build_nfse_pdf()), "escaneada.pdf")
+    run(doc.id, FakeProvider(responder(NFSE_OK)))
+    assert doc.status == Status.EM_REVISAO
+    assert "Documento escaneado: confira os valores com o PDF antes de aprovar." in doc.status_reason
+    assert erp_payables() == []
+
+
+def test_falha_temporaria_na_classificacao_tenta_de_novo(run, make_doc):
+    from tests.factories_pdf import blank_pdf as _b
+
+    def boom(p, s):
+        raise LlmUnavailable("503")
+
+    import io
+
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(50, 800, "Recibo de prestação de serviços de manutenção predial, total 900,00")
+    c.save()
+    doc = make_doc(buf.getvalue(), "recibo.pdf")
+    with pytest.raises(LlmUnavailable):
+        run(doc.id, FakeProvider(boom))
+    assert doc.status == Status.LIDO
+    assert _b

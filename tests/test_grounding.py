@@ -68,3 +68,15 @@ def test_valor_repetido_fica_perto_do_rotulo():
     liquido = locate(pdf, value="2190.00", quote=None, kind="money", label="valor líquido")
     assert liquido.bbox["y0"] > servico.bbox["y0"] + 0.03      # o líquido está mais abaixo na página
     assert liquido.bbox["x0"] > 0.45                            # e na metade direita, embaixo do rótulo dele
+
+
+def test_nao_junta_numeros_separados():
+    from tests.factories_pdf import build_danfe_pdf
+
+    danfe = read_pdf(build_danfe_pdf(itens=[("Parafuso", "10", "5,00", "50,00")], valor_produtos="50,00",
+                                     valor_total="50,00"), ocr=None)
+    assert locate(danfe, value="105.00", quote=None, kind="money") is None
+
+
+def test_numero_curto_nao_conta_como_evidencia(nfse):
+    assert locate(nfse, value="1", quote=None, kind="digits") is None
