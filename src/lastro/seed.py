@@ -40,3 +40,17 @@ def seed_erp(session: Session) -> None:
         if session.get(ErpSupplier, cnpj) is None:
             session.add(ErpSupplier(cnpj=cnpj, name=name, active=active))
     session.flush()
+
+
+def main() -> None:
+    from lastro.db import SessionLocal
+
+    with SessionLocal() as session:
+        seed_users(session)
+        seed_erp(session)
+        session.commit()
+    print("Dados de demonstração prontos: marina@lastro.dev, paulo@lastro.dev e admin@lastro.dev (senha demo1234).")
+
+
+if __name__ == "__main__":
+    main()
