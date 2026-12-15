@@ -42,6 +42,11 @@ class FieldOut(BaseModel):
     nome: str
     valor: str
     origem: str
+    tipo: str = "text"
+    pagina: int | None = None
+    caixa: dict | None = None
+    evidencia: str | None = None
+    obrigatorio: bool = False
 
 
 class CheckOut(BaseModel):
@@ -62,6 +67,7 @@ class EventOut(BaseModel):
 
 
 class DocumentDetail(DocumentRow):
+    paginas: int = 0
     tamanho: int
     origem: str
     campos: list[FieldOut]
@@ -71,3 +77,7 @@ class DocumentDetail(DocumentRow):
 
 class DiscardIn(BaseModel):
     motivo: str
+
+
+class FieldIn(BaseModel):
+    valor: str

@@ -8,10 +8,19 @@ from sqlalchemy import func, or_, select
 
 from lastro.audit import record
 from lastro.auth.deps import CurrentUser, SessionDep
+from lastro.checks.pdf import REQUIRED
 from lastro.config import get_settings
+from lastro.erp_sim.client import ErpClient, make_erp_client
+from lastro.extraction.schemas import KINDS
 from lastro.ingestion import clean_filename, ingest
 from lastro.models import AuditEvent, Check, DocType, Document, ExtractedField, Source, Status, User
 from lastro.pipeline.queue import Enqueuer, get_enqueuer
+from lastro.pipeline.stages import PDF_TYPES
+from lastro.pipeline.worker import Deps
+from lastro.reading.cache import load_pdf
+from lastro.reading.model import ReadError
+from lastro.reading.render import render_page_png
+from lastro.review import ReviewError, approve, correct_field
 from lastro.states import transition
 from lastro.storage import read_original
 
@@ -23,6 +32,7 @@ from .schemas import (
     DocumentList,
     DocumentRow,
     EventOut,
+    FieldIn,
     FieldOut,
     Refused,
     UploadResult,
@@ -126,6 +136,15 @@ def list_documents(user: CurrentUser, session: SessionDep,
     return DocumentList(itens=[_row(d, fields[d.id]) for d in docs], total=contagem[aba], contagem=contagem)
 
 
+def _page_count(doc: Document) -> int:
+    if doc.doc_type not in PDF_TYPES:
+        return 0
+    try:
+        return len(load_pdf(doc.sha256, doc.storage_path).pages)
+    except (ReadError, FileNotFoundError):
+        return 0
+
+
 def _get(session, document_id: UUID, *, lock: bool = False) -> Document:
     doc = session.get(Document, document_id, with_for_update=lock, populate_existing=lock)
     if doc is None:
@@ -143,7 +162,10 @@ def _detail(session, doc: Document) -> DocumentDetail:
     row = _row(doc, {f.name: f.value for f in fields})
     return DocumentDetail(
         **row.model_dump(), tamanho=doc.size, origem=doc.source.value,
-        campos=[FieldOut(nome=f.name, valor=f.value, origem=f.source.value) for f in fields],
+        paginas=_page_count(doc),
+        campos=[FieldOut(nome=f.name, valor=f.value, origem=f.source.value, tipo=KINDS.get(f.name, "text"),
+                         pagina=f.page, caixa=f.bbox, evidencia=f.evidence,
+                         obrigatorio=f.name in REQUIRED.get(doc.doc_type, ())) for f in fields],
         validacoes=[CheckOut(codigo=c.code, passou=c.passed, bloqueia=c.blocking, mensagem=c.message,
                              campos=c.fields) for c in checks],
         historico=[EventOut(evento=e.event, de=e.from_status.value if e.from_status else None,
@@ -194,6 +216,61 @@ def reprocess(document_id: UUID, user: CurrentUser, session: SessionDep, queue: 
     if doc.status != Status.FALHOU:
         raise HTTPException(409, "Só é possível reprocessar documentos que falharam.")
     transition(session, doc, Status.RECEBIDO, actor=user)
+    session.commit()
+    queue.enqueue_processing(doc.id)
+    return _detail(session, doc)
+
+
+def get_erp_client() -> ErpClient:
+    return make_erp_client(get_settings().erp_url)
+
+
+ErpDep = Annotated[ErpClient, Depends(get_erp_client)]
+
+
+def _review_deps(erp: ErpClient) -> Deps:
+    s = get_settings()
+    return Deps(session_factory=None, erp=erp, company_cnpj=s.company_cnpj)  # type: ignore[arg-type]
+
+
+@router.get("/{document_id}/paginas/{page}")
+def page_image(document_id: UUID, page: int, user: CurrentUser, session: SessionDep) -> Response:
+    doc = _get(session, document_id)
+    if doc.doc_type not in PDF_TYPES or page < 0:
+        raise HTTPException(404, "Página não encontrada.")
+    cache = get_settings().upload_dir / "renders" / f"{doc.sha256}-{page}.png"
+    if not cache.exists():
+        try:
+            png = render_page_png(read_original(doc.storage_path), page)
+        except (IndexError, FileNotFoundError) as e:
+            raise HTTPException(404, "Página não encontrada.") from e
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_bytes(png)
+    return Response(cache.read_bytes(), media_type="image/png",
+                    headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
+@router.patch("/{document_id}/campos/{name}", response_model=DocumentDetail)
+def patch_field(document_id: UUID, name: str, body: FieldIn, user: CurrentUser, session: SessionDep,
+                erp: ErpDep) -> DocumentDetail:
+    doc = _get(session, document_id, lock=True)
+    try:
+        correct_field(session, doc, name, body.valor, user, _review_deps(erp))
+    except ReviewError as e:
+        raise HTTPException(e.status, str(e)) from e
+    session.commit()
+    return _detail(session, doc)
+
+
+@router.post("/{document_id}/aprovar", response_model=DocumentDetail)
+def approve_document(document_id: UUID, user: CurrentUser, session: SessionDep, erp: ErpDep,
+                     queue: EnqueuerDep) -> DocumentDetail:
+    doc = _get(session, document_id, lock=True)
+    try:
+        approve(session, doc, user, _review_deps(erp))
+    except ReviewError as e:
+        session.commit()  # guarda a revalidação (motivos atualizados) mesmo quando recusa
+        raise HTTPException(e.status, str(e)) from e
     session.commit()
     queue.enqueue_processing(doc.id)
     return _detail(session, doc)

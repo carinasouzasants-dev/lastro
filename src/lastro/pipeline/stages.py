@@ -141,18 +141,19 @@ def classified(session: Session, doc: Document, deps: "Deps") -> None:
     transition(session, doc, Status.EXTRAIDO)
 
 
-def extracted(session: Session, doc: Document, deps: "Deps") -> None:
+def compute_checks(session: Session, doc: Document, deps: "Deps") -> list[CheckResult]:
     if doc.doc_type in EXTRACTABLE:
-        results = run_pdf_checks(session, doc, deps)
-        _save_checks(session, doc, results)
-        transition(session, doc, Status.VALIDADO, data={"bloqueantes_falharam": sum(
-            1 for r in results if r.blocking and not r.passed)})
-        return
+        return run_pdf_checks(session, doc, deps)
     nfe = parse_nfe_xml(_read(doc))
     supplier = deps.erp.get_supplier(nfe.emitente_cnpj)
     results = check_nfe(nfe, company_cnpj=deps.company_cnpj, supplier=supplier, today=deps.today)
     results.append(_duplicate_check(session, doc, nfe))
-    _save_checks(session, doc, results)
+    return results
+
+
+def extracted(session: Session, doc: Document, deps: "Deps") -> None:
+    results = compute_checks(session, doc, deps)
+    save_checks(session, doc, results)
     transition(session, doc, Status.VALIDADO, data={"bloqueantes_falharam": sum(
         1 for r in results if r.blocking and not r.passed)})
 
@@ -198,7 +199,7 @@ def run_pdf_checks(session: Session, doc: Document, deps: "Deps") -> list[CheckR
     return results
 
 
-def _save_checks(session: Session, doc: Document, results: list[CheckResult]) -> None:
+def save_checks(session: Session, doc: Document, results: list[CheckResult]) -> None:
     existing = {c.code: c for c in session.scalars(select(Check).where(Check.document_id == doc.id))}
     for r in results:
         c = existing.pop(r.code, None) or Check(document_id=doc.id, code=r.code)
