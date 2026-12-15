@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from lastro.erp_sim.client import ErpClient, ErpUnavailable, make_erp_client
+from lastro.llm.provider import LlmProvider, LlmUnavailable
+from lastro.llm.recorder import get_provider
 from lastro.models import Document, Status
 from lastro.pipeline import stages
 from lastro.states import ALLOWED, transition
@@ -16,6 +18,7 @@ log = logging.getLogger(__name__)
 
 UNEXPECTED = "Erro inesperado no processamento. Detalhes na auditoria."
 ERP_GAVE_UP = "ERP indisponível depois de 3 tentativas."
+LLM_GAVE_UP = "O modelo ficou indisponível depois de 3 tentativas."
 
 
 @dataclass
@@ -24,6 +27,7 @@ class Deps:
     erp: ErpClient
     company_cnpj: str
     today: date | None = None
+    llm: LlmProvider | None = None
 
 
 def default_deps() -> Deps:
@@ -31,7 +35,8 @@ def default_deps() -> Deps:
     from lastro.db import SessionLocal
 
     s = get_settings()
-    return Deps(session_factory=SessionLocal, erp=make_erp_client(s.erp_url), company_cnpj=s.company_cnpj)
+    return Deps(session_factory=SessionLocal, erp=make_erp_client(s.erp_url), company_cnpj=s.company_cnpj,
+                llm=get_provider(s))
 
 
 def _load(session: Session, document_id: str) -> Document | None:
@@ -56,7 +61,7 @@ def process_document(document_id: str, *, deps: Deps | None = None) -> None:
             try:
                 stage(session, doc, deps)
                 session.commit()
-            except ErpUnavailable:
+            except (ErpUnavailable, LlmUnavailable):
                 session.rollback()
                 raise  # o RQ tenta de novo; o documento continua no estado em que estava
             except Exception as e:
@@ -80,6 +85,11 @@ def mark_failed_after_retries(document_id: str, exc: BaseException | None, *, de
     with deps.session_factory() as session:
         doc = _load(session, document_id)
         if doc is None or Status.FALHOU not in ALLOWED[doc.status]:
+            return
+        if isinstance(exc, LlmUnavailable) and Status.EM_REVISAO in ALLOWED[doc.status]:
+            # Uma pessoa ainda pode digitar os campos: revisão, não falha.
+            transition(session, doc, Status.EM_REVISAO, reason=LLM_GAVE_UP)
+            session.commit()
             return
         reason = ERP_GAVE_UP if isinstance(exc, ErpUnavailable) else UNEXPECTED
         transition(session, doc, Status.FALHOU, reason=reason,

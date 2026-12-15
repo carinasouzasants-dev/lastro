@@ -105,10 +105,11 @@ def test_nfe_sem_campo_obrigatorio_falha(proc, make_doc):
     assert (doc.status, doc.status_reason) == (Status.FALHOU, "A NF-e não tem valor total.")
 
 
-def test_pdf_espera_a_proxima_versao(proc, make_doc, pdf_bytes):
+def test_pdf_que_nao_abre_falha_com_motivo(proc, make_doc, pdf_bytes):
+    # Desde a 0.2 o PDF é lido; um PDF quebrado falha com o motivo (os PDFs válidos estão em test_pipeline_pdf).
     doc = make_doc(pdf_bytes, "nota.pdf")
     proc(doc.id)
-    assert (doc.status, doc.status_reason) == (Status.EM_REVISAO, "Leitura de PDF chega na versão 0.2.")
+    assert doc.status == Status.FALHOU and "não foi possível abrir" in doc.status_reason
 
 
 def test_erp_fora_mantem_pronto_e_relanca(proc, make_doc, monkeypatch, erp_payables):

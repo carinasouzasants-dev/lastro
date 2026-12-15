@@ -75,7 +75,7 @@ DANFE_PADRAO = {
     "emitente": "METALÚRGICA VALE NORTE LTDA", "emitente_cnpj": "09.182.736/0001-00",
     "destinatario": "GRUPO ANDRADE DISTRIBUIÇÃO S.A.", "destinatario_cnpj": "18.473.629/0001-14",
     "numero": "118.301", "serie": "1", "emissao": "12/12/2026",
-    "chave": "4326 1209 1827 3600 0100 5500 1000 1183 0112 3456 7808",
+    "chave": "4326 1209 1827 3600 0100 5500 1000 1183 0111 2345 6786",
     "itens": [("Chapa de aço SAE 1020 3mm", "80", "402,50", "32.200,00"), ("Cantoneira 1 x 1/8", "150", "28,00", "4.200,00")],
     "valor_produtos": "36.400,00", "valor_total": "36.400,00", "vencimento": "15/01/2027", "texto_extra": "",
 }

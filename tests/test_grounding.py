@@ -40,7 +40,7 @@ def test_texto_sem_acento_e_maiusculas(nfse):
 def test_numero_e_chave_com_espacos():
     danfe = read_pdf(build_danfe_pdf(), ocr=None)
     assert locate(danfe, value="118301", quote="Nº 118.301", kind="digits") is not None
-    key = "43261209182736000100550010001183011234567808"
+    key = "43261209182736000100550010001183011123456786"
     assert locate(danfe, value=key, quote=None, kind="key") is not None
 
 
