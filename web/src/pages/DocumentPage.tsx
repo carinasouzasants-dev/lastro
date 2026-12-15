@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StatusBadge } from "../components/StatusBadge";
 import { TopBar } from "../components/Shell";
+import { DocumentReview } from "./DocumentReview";
 import { api, ApiError } from "../lib/api";
 import { formatCnpj, formatDate, formatDateTime, formatMoney, PROCESSING } from "../lib/format";
 import type { DocumentDetail } from "../types";
@@ -46,7 +47,7 @@ export function DocumentPage({ id, onBack }: { id: string; onBack: () => void })
   }, [id]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
-    if (!doc || !PROCESSING.has(doc.status)) return;
+    if (!doc || !(PROCESSING.has(doc.status) || doc.status === "PRONTO" || doc.status === "APROVADO")) return;
     const t = setInterval(() => void load(), 2000);
     return () => clearInterval(t);
   }, [doc, load]);
@@ -63,6 +64,10 @@ export function DocumentPage({ id, onBack }: { id: string; onBack: () => void })
     } finally {
       setBusy(false);
     }
+  }
+
+  if (doc && doc.paginas > 0 && !PROCESSING.has(doc.status)) {
+    return <DocumentReview doc={doc} onChange={setDoc} onBack={onBack} />;
   }
 
   const fields = Object.fromEntries((doc?.campos ?? []).map((f) => [f.nome, f]));

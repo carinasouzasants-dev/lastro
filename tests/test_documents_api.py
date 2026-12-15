@@ -120,7 +120,7 @@ def test_reprocessar_so_de_falhou(analista, doc_falhou, doc_lancado, fila):
     assert r.status_code == 200 and r.json()["status"] == "RECEBIDO"
     assert fila.ids == [doc_falhou.id]
     r = analista.post(f"/api/documents/{doc_lancado.id}/reprocessar")
-    assert r.status_code == 409 and r.json()["detail"] == "Só é possível reprocessar documentos que falharam."
+    assert r.status_code == 409 and r.json()["detail"] == "Só é possível reprocessar documentos que falharam ou que ficaram sem leitura."
 
 
 def test_acoes_registram_quem_fez(analista, doc_em_revisao, db_session):

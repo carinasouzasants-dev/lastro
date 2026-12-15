@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def app(db_session, fila):
+    from lastro.api.documents import get_erp_client
     from lastro.api.main import create_app
     from lastro.auth.deps import require_role
     from lastro.db import get_session
@@ -29,6 +30,13 @@ def app(db_session, fila):
 
     application.dependency_overrides[get_session] = _session
     application.dependency_overrides[get_enqueuer] = lambda: fila
+
+    def _erp():
+        from lastro.erp_sim.client import ErpClient
+
+        return ErpClient(TestClient(application), "http://testserver/erp")
+
+    application.dependency_overrides[get_erp_client] = _erp
 
     @application.get("/api/_teste/so-admin")
     def so_admin(user: Annotated[User, Depends(require_role(Role.admin))]):
@@ -211,5 +219,32 @@ def make_doc(db_session):
 @pytest.fixture
 def erp_payables(client):
     return lambda: client.get("/erp/payables").json()
+
+
+
+
+@pytest.fixture
+def make_deps(db_session, erp):
+    from contextlib import nullcontext
+    from datetime import date
+
+    from lastro.pipeline.worker import Deps
+
+    def make(llm):
+        return Deps(session_factory=lambda: nullcontext(db_session), erp=erp, company_cnpj="18473629000114",
+                    today=date(2026, 12, 15), llm=llm)
+    return make
+
+
+@pytest.fixture
+def run(db_session, make_deps):
+    from lastro.pipeline.worker import process_document
+
+    def go(doc_id, llm):
+        try:
+            process_document(str(doc_id), deps=make_deps(llm))
+        finally:
+            db_session.expire_all()
+    return go
 
 

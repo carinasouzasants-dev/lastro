@@ -7,6 +7,11 @@ x-app: &app
     COMPANY_CNPJ: "18473629000114"
     SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-fora-da-demonstracao}
     ENV: ${ENV:-local}
+    # Sem chave, o modo demonstração responde com examples/gabarito.json.
+    # Para usar o Gemini: LLM_PROVIDER=gemini e GEMINI_API_KEY no arquivo .env.
+    LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
   volumes:
     - uploads:/app/data/uploads
 
