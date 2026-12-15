@@ -5,6 +5,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from lastro.auth.routes import router as auth_router
 from lastro.config import Settings, get_settings
 from lastro.db import engine
 
@@ -12,6 +13,7 @@ from lastro.db import engine
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Lastro", version="0.1.0")
+    app.include_router(auth_router)
 
     @app.get("/api/health")
     def health():
