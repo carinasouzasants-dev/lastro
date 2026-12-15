@@ -44,4 +44,12 @@ export const api = {
   discard: (id: string, motivo: string) => request<DocumentDetail>(`/api/documents/${id}/descartar`, json({ motivo })),
   reprocess: (id: string) => request<DocumentDetail>(`/api/documents/${id}/reprocessar`, { method: "POST" }),
   fileUrl: (id: string) => `/api/documents/${id}/arquivo`,
+  pageUrl: (id: string, page: number) => `/api/documents/${id}/paginas/${page}`,
+  patchField: (id: string, nome: string, valor: string) =>
+    request<DocumentDetail>(`/api/documents/${id}/campos/${nome}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ valor }),
+    }),
+  approve: (id: string) => request<DocumentDetail>(`/api/documents/${id}/aprovar`, { method: "POST" }),
 };

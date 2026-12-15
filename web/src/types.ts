@@ -22,7 +22,8 @@ export type DocumentList = { itens: DocumentRow[]; total: number; contagem: Reco
 export type DocumentDetail = DocumentRow & {
   tamanho: number;
   origem: string;
-  campos: { nome: string; valor: string; origem: string }[];
+  paginas: number;
+  campos: Field[];
   validacoes: { codigo: string; passou: boolean; bloqueia: boolean; mensagem: string; campos: string[] }[];
   historico: { evento: string; de: string | null; para: string | null; autor: string; em: string; dados: Record<string, unknown> }[];
 };
@@ -30,4 +31,16 @@ export type DocumentDetail = DocumentRow & {
 export type UploadResult = {
   aceitos: { id: string; filename: string; status: string; duplicado: boolean }[];
   recusados: { filename: string; motivo: string }[];
+};
+
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Field = {
+  nome: string;
+  valor: string;
+  origem: string;
+  tipo: string;
+  pagina: number | null;
+  caixa: Box | null;
+  evidencia: string | null;
+  obrigatorio: boolean;
 };

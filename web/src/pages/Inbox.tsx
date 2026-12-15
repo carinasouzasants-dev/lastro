@@ -9,7 +9,9 @@ const TABS: [Tab, string][] = [
   ["todos", "Todos"], ["acao", "Precisam de ação"], ["prontos", "Prontos para lançar"],
   ["lancados", "Lançados"], ["falhas", "Falhas"], ["descartados", "Descartados"],
 ];
-const TYPE: Record<string, string> = { nfe_xml: "NF-e", pdf: "PDF", desconhecido: "XML" };
+const TYPE: Record<string, string> = {
+  nfe_xml: "NF-e", nfe_pdf: "NF-e", nfse: "NFS-e", boleto: "Boleto", fatura: "Fatura", pdf: "PDF", desconhecido: "?",
+};
 
 type Notice = { tone: "ok" | "warn" | "bad"; text: string };
 
@@ -39,7 +41,7 @@ export function Inbox({ onOpen, onCounts }: { onOpen: (id: string) => void; onCo
     const t = setTimeout(() => setQuery(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
-  const processing = data?.itens.some((d) => PROCESSING.has(d.status)) ?? false;
+  const processing = data?.itens.some((d) => PROCESSING.has(d.status) || d.status === "APROVADO" || d.status === "PRONTO") ?? false;
   useEffect(() => {
     if (!processing) return;
     const t = setInterval(() => void load(), 2000);
