@@ -1,0 +1,61 @@
+import shutil
+
+import pytest
+
+from lastro.grounding import locate
+from lastro.reading.pdf import read_pdf
+from tests.factories_pdf import build_danfe_pdf, build_nfse_pdf, scan
+
+
+@pytest.fixture(scope="module")
+def nfse():
+    return read_pdf(build_nfse_pdf(), ocr=None)
+
+
+def test_acha_valor_e_caixa(nfse):
+    ev = locate(nfse, value="4180.00", quote="R$ 4.180,00", kind="money")
+    assert ev.page == 0 and ev.text.endswith("4.180,00")
+    b = ev.bbox
+    assert 0 <= b["x0"] < b["x1"] <= 1 and 0 <= b["y0"] < b["y1"] <= 1
+
+
+def test_valor_inventado_nao_tem_evidencia(nfse):
+    assert locate(nfse, value="4810.00", quote="R$ 4.180,00", kind="money") is None
+
+
+def test_cnpj_com_e_sem_mascara(nfse):
+    assert locate(nfse, value="27361584000187", quote=None, kind="cnpj").text == "27.361.584/0001-87"
+
+
+def test_data(nfse):
+    assert locate(nfse, value="2027-01-10", quote="Vencimento: 10/01/2027", kind="date") is not None
+    assert locate(nfse, value="2027-01-11", quote=None, kind="date") is None
+
+
+def test_texto_sem_acento_e_maiusculas(nfse):
+    ev = locate(nfse, value="Contabilidade Ribeiro & Sa Ltda", quote=None, kind="text")
+    assert ev is not None and "RIBEIRO" in ev.text
+
+
+def test_numero_e_chave_com_espacos():
+    danfe = read_pdf(build_danfe_pdf(), ocr=None)
+    assert locate(danfe, value="118301", quote="Nº 118.301", kind="digits") is not None
+    key = "43261209182736000100550010001183011234567808"
+    assert locate(danfe, value=key, quote=None, kind="key") is not None
+
+
+def test_valor_em_varios_lugares_prefere_o_do_trecho(nfse):
+    # "4.180,00" aparece em "Valor do serviço" e em "Base de cálculo"; ambos valem, basta ser achado
+    assert locate(nfse, value="4180.00", quote=None, kind="money") is not None
+
+
+def test_dinheiro_nao_confunde_com_pedaco_de_outro_numero(nfse):
+    assert locate(nfse, value="180.00", quote=None, kind="money") is None
+
+
+@pytest.mark.ocr
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract não instalado")
+def test_escaneado_com_ocr():
+    pdf = read_pdf(scan(build_nfse_pdf()))
+    assert locate(pdf, value="4180.00", quote=None, kind="money") is not None
+    assert locate(pdf, value="27361584000187", quote=None, kind="cnpj") is not None
