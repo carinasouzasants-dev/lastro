@@ -6,6 +6,7 @@ from sqlalchemy import engine_from_config, pool
 from lastro import models  # noqa: F401  registra as tabelas
 from lastro.config import get_settings
 from lastro.db import Base
+from lastro.erp_sim import models as erp_models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

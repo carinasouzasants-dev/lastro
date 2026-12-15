@@ -20,3 +20,23 @@ def seed_users(session: Session) -> None:
         if email not in existing:
             session.add(User(email=email, name=name, role=role, password_hash=hash_password(DEMO_PASSWORD)))
     session.flush()
+
+
+DEMO_SUPPLIERS = [
+    ("09182736000100", "Metalúrgica Vale Norte Ltda", True),
+    ("27361584000187", "Contabilidade Ribeiro & Sá Ltda", True),
+    ("55017392000193", "Transportes Pampa Sul Ltda", True),
+    ("33819047000130", "Embalagens Serra Azul S.A.", True),
+    ("46205718000115", "Conecta Telecom S.A.", True),
+    ("70912835000101", "Limpa Bem Serviços Ltda", False),
+    # Gráfica Ponto Certo fica de fora de propósito: é o "fornecedor sem cadastro" das demonstrações.
+]
+
+
+def seed_erp(session: Session) -> None:
+    from lastro.erp_sim.models import ErpSupplier
+
+    for cnpj, name, active in DEMO_SUPPLIERS:
+        if session.get(ErpSupplier, cnpj) is None:
+            session.add(ErpSupplier(cnpj=cnpj, name=name, active=active))
+    session.flush()
