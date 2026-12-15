@@ -48,6 +48,10 @@ class Role(enum.StrEnum):
 class DocType(enum.StrEnum):
     nfe_xml = "nfe_xml"
     pdf = "pdf"
+    nfe_pdf = "nfe_pdf"
+    nfse = "nfse"
+    boleto = "boleto"
+    fatura = "fatura"
     desconhecido = "desconhecido"
 
 
@@ -61,6 +65,7 @@ class FieldSource(enum.StrEnum):
     xml = "xml"
     regra = "regra"
     modelo = "modelo"
+    pessoa = "pessoa"
 
 
 class ActorType(enum.StrEnum):
@@ -98,6 +103,7 @@ class Document(Base):
     status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    text_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Trava otimista: quem altera o documento com uma leitura velha recebe erro em vez de sobrescrever.
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
 
@@ -116,6 +122,7 @@ class ExtractedField(Base):
     page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bbox: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    prompt_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class Check(Base):
@@ -142,4 +149,22 @@ class AuditEvent(Base):
     from_status: Mapped[Status | None] = mapped_column(_enum(Status, "from_status"), nullable=True)
     to_status: Mapped[Status | None] = mapped_column(_enum(Status, "to_status"), nullable=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+
+class LlmCall(Base):
+    """Uma chamada ao modelo. Guarda custo e resultado; nunca o texto do documento."""
+
+    __tablename__ = "llm_calls"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id"), nullable=True, index=True)
+    purpose: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(64))
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
