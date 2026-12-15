@@ -17,9 +17,7 @@ from lastro.models import AuditEvent, Check, DocType, Document, ExtractedField, 
 from lastro.pipeline.queue import Enqueuer, get_enqueuer
 from lastro.pipeline.stages import PDF_TYPES
 from lastro.pipeline.worker import Deps
-from lastro.reading.cache import load_pdf
-from lastro.reading.model import ReadError
-from lastro.reading.render import render_page_png
+from lastro.reading.render import page_count, render_page_png
 from lastro.review import ReviewError, approve, correct_field
 from lastro.states import transition
 from lastro.storage import read_original
@@ -138,11 +136,12 @@ def list_documents(user: CurrentUser, session: SessionDep,
 
 
 def _page_count(doc: Document) -> int:
+    """Conta páginas sem ler o conteúdo: o detalhe é consultado a cada 2 s e nunca pode disparar OCR."""
     if doc.doc_type not in PDF_TYPES:
         return 0
     try:
-        return len(load_pdf(doc.sha256, doc.storage_path).pages)
-    except (ReadError, FileNotFoundError):
+        return page_count(read_original(doc.storage_path))
+    except Exception:  # noqa: BLE001  PDF que não abre não tem páginas para mostrar
         return 0
 
 
@@ -214,8 +213,10 @@ def discard(document_id: UUID, body: DiscardIn, user: CurrentUser, session: Sess
 @router.post("/{document_id}/reprocessar", response_model=DocumentDetail)
 def reprocess(document_id: UUID, user: CurrentUser, session: SessionDep, queue: EnqueuerDep) -> DocumentDetail:
     doc = _get(session, document_id, lock=True)
-    if doc.status != Status.FALHOU:
-        raise HTTPException(409, "Só é possível reprocessar documentos que falharam.")
+    has_fields = session.scalar(select(func.count(ExtractedField.id)).where(ExtractedField.document_id == doc.id))
+    parked = doc.status == Status.EM_REVISAO and not has_fields  # PDF que ficou sem leitura (tipo não reconhecido)
+    if doc.status != Status.FALHOU and not parked:
+        raise HTTPException(409, "Só é possível reprocessar documentos que falharam ou que ficaram sem leitura.")
     transition(session, doc, Status.RECEBIDO, actor=user)
     session.commit()
     queue.enqueue_processing(doc.id)

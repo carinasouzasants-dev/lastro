@@ -54,3 +54,30 @@ def test_pagina_sem_texto_chama_ocr():
 
 def test_pagina_sem_texto_e_sem_ocr_fica_vazia():
     assert read_pdf(blank_pdf(), ocr=None).pages[0].words == []
+
+
+def test_cache_aguenta_dois_escritores(tmp_path, monkeypatch):
+    import threading
+
+    from lastro.config import get_settings
+    from lastro.reading import cache
+    from tests.factories_pdf import build_nfse_pdf as b
+
+    monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
+    (tmp_path / "ab").mkdir()
+    (tmp_path / "ab" / "x.bin").write_bytes(b())
+    monkeypatch.setattr(cache, "read_pdf", lambda data: read_pdf(data, ocr=None))
+    errors = []
+
+    def go():
+        try:
+            cache.load_pdf("ab" + "0" * 62, "ab/x.bin")
+        except Exception as e:  # noqa: BLE001
+            errors.append(e)
+
+    threads = [threading.Thread(target=go) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == []

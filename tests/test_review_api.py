@@ -122,3 +122,66 @@ def test_linha_da_nfse_mostra_o_valor_a_pagar(analista, run, make_doc):
     run(doc.id, FakeProvider(responder(NFSE_OK)))
     (row,) = analista.get("/api/documents").json()["itens"]
     assert row["valor"] == "4033.70"
+
+
+# --- Correções da revisão final ---
+
+@pytest.fixture
+def desconhecido(run, make_doc):
+    from tests.factories_pdf import blank_pdf
+
+    doc = make_doc(blank_pdf(), "nada.pdf")
+    run(doc.id, FakeProvider(lambda p, s: {"tipo": "outro"}))
+    assert doc.status == Status.EM_REVISAO
+    return doc
+
+
+def test_aprovar_tipo_nao_lido_e_recusado_sem_erro(analista, desconhecido):
+    r = analista.post(f"/api/documents/{desconhecido.id}/aprovar")
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Este tipo de documento ainda não é lido pelo sistema. Reprocesse ou descarte."
+
+
+def test_corrigir_tipo_nao_lido_tem_mensagem_certa(analista, desconhecido):
+    r = analista.patch(f"/api/documents/{desconhecido.id}/campos/numero", json={"valor": "123"})
+    assert r.status_code == 409 and "ainda não é lido" in r.json()["detail"]
+
+
+def test_reprocessar_documento_parado_em_revisao_sem_campos(analista, desconhecido, fila):
+    r = analista.post(f"/api/documents/{desconhecido.id}/reprocessar")
+    assert r.status_code == 200 and r.json()["status"] == "RECEBIDO" and fila.ids == [desconhecido.id]
+
+
+def test_nao_reprocessa_revisao_com_campos(analista, em_revisao_sem_evidencia):
+    assert analista.post(f"/api/documents/{em_revisao_sem_evidencia.id}/reprocessar").status_code == 409
+
+
+def test_pessoa_pode_limpar_campo_inventado(analista, run, make_doc):
+    doc = make_doc(build_nfse_pdf(), "nfse.pdf")
+    run(doc.id, FakeProvider(responder({**NFSE_OK, "inss": "R$ 15,00"})))
+    assert "INSS (R$ 15,00)" in doc.status_reason
+    r = analista.patch(f"/api/documents/{doc.id}/campos/inss", json={"valor": ""})
+    d = r.json()
+    campo = next(c for c in d["campos"] if c["nome"] == "inss")
+    assert (campo["valor"], campo["origem"]) == ("", "pessoa") and d["pendencia"] is None
+    ev = next(h for h in d["historico"] if h["evento"] == "campo_corrigido")
+    assert ev["dados"] == {"campo": "inss", "antes": "15.00", "depois": ""}
+
+
+def test_limpar_campo_obrigatorio_continua_bloqueando(analista, em_revisao_sem_evidencia):
+    r = analista.patch(f"/api/documents/{em_revisao_sem_evidencia.id}/campos/valor_servico", json={"valor": ""})
+    assert "Faltam campos: valor do serviço." in r.json()["pendencia"]
+
+
+def test_campo_corrigido_perde_a_caixa_antiga(analista, em_revisao_sem_evidencia):
+    r = analista.patch(f"/api/documents/{em_revisao_sem_evidencia.id}/campos/valor_liquido", json={"valor": "4.033,70"})
+    campo = next(c for c in r.json()["campos"] if c["nome"] == "valor_liquido")
+    assert campo["caixa"] is None and campo["pagina"] is None
+
+
+def test_detalhe_nao_roda_ocr(analista, make_doc, monkeypatch):
+    from tests.factories_pdf import build_nfse_pdf as b
+
+    doc = make_doc(b(), "nfse.pdf")
+    monkeypatch.setattr("lastro.reading.cache.read_pdf", lambda *a, **k: (_ for _ in ()).throw(AssertionError("OCR")))
+    assert analista.get(f"/api/documents/{doc.id}").json()["paginas"] == 1

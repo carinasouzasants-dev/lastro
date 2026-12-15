@@ -17,3 +17,11 @@ def render_page_png(data: bytes, page: int, *, scale: float = 2.0) -> bytes:
     out = io.BytesIO()
     render_page_image(data, page, scale=scale).convert("RGB").save(out, "PNG")
     return out.getvalue()
+
+
+def page_count(data: bytes) -> int:
+    doc = pdfium.PdfDocument(data)
+    try:
+        return len(doc)
+    finally:
+        doc.close()
