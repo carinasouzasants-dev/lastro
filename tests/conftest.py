@@ -5,6 +5,7 @@ os.environ.setdefault("REDIS_URL", "redis://localhost:6379/15")
 os.environ.setdefault("COMPANY_CNPJ", "18473629000114")
 os.environ.setdefault("SECRET_KEY", "chave-de-teste")
 os.environ.setdefault("ENV", "test")
+os.environ.setdefault("UPLOAD_DIR", __import__("tempfile").mkdtemp(prefix="lastro-uploads-"))
 
 from typing import Annotated
 
@@ -14,11 +15,12 @@ from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def app(db_session):
+def app(db_session, fila):
     from lastro.api.main import create_app
     from lastro.auth.deps import require_role
     from lastro.db import get_session
     from lastro.models import Role, User
+    from lastro.pipeline.queue import get_enqueuer
 
     application = create_app()
 
@@ -26,6 +28,7 @@ def app(db_session):
         yield db_session
 
     application.dependency_overrides[get_session] = _session
+    application.dependency_overrides[get_enqueuer] = lambda: fila
 
     @application.get("/api/_teste/so-admin")
     def so_admin(user: Annotated[User, Depends(require_role(Role.admin))]):
@@ -138,3 +141,28 @@ def make_event(db_session):
         return ev
 
     return make
+
+
+class FakeQueue:
+    def __init__(self):
+        self.ids = []
+
+    def enqueue_processing(self, document_id):
+        self.ids.append(document_id)
+
+
+@pytest.fixture
+def fila():
+    return FakeQueue()
+
+
+@pytest.fixture
+def nfe_xml():
+    from tests.factories import build_nfe_xml
+
+    return build_nfe_xml()
+
+
+@pytest.fixture
+def pdf_bytes():
+    return b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
