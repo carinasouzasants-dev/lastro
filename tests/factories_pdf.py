@@ -18,15 +18,15 @@ def _box(c, x, y, w, h, label, value, size=10, bold=False):
         c.drawString(x + 5, y - 23 - i * (size + 3), line)
 
 
-NFSE_PADRAO = dict(
-    municipio="PREFEITURA MUNICIPAL DE CANOAS", numero="4821", emissao="11/12/2026",
-    prestador="CONTABILIDADE RIBEIRO & SÁ LTDA", prestador_cnpj="27.361.584/0001-87",
-    tomador="GRUPO ANDRADE DISTRIBUIÇÃO S.A.", tomador_cnpj="18.473.629/0001-14",
-    discriminacao="Serviços de assessoria contábil e fiscal, competência novembro/2026.\nPedido de compra: PC-2026-0912",
-    vencimento="10/01/2027", codigo_servico="17.19", valor_servico="4.180,00", aliquota="2,00%",
-    iss_retido="83,60", irrf="62,70", pis="0,00", cofins="0,00", csll="0,00", inss="0,00",
-    total_retencoes="146,30", valor_liquido="4.033,70", texto_extra="",
-)
+NFSE_PADRAO = {
+    "municipio": "PREFEITURA MUNICIPAL DE CANOAS", "numero": "4821", "emissao": "11/12/2026",
+    "prestador": "CONTABILIDADE RIBEIRO & SÁ LTDA", "prestador_cnpj": "27.361.584/0001-87",
+    "tomador": "GRUPO ANDRADE DISTRIBUIÇÃO S.A.", "tomador_cnpj": "18.473.629/0001-14",
+    "discriminacao": "Serviços de assessoria contábil e fiscal, competência novembro/2026.\nPedido de compra: PC-2026-0912",
+    "vencimento": "10/01/2027", "codigo_servico": "17.19", "valor_servico": "4.180,00", "aliquota": "2,00%",
+    "iss_retido": "83,60", "irrf": "62,70", "pis": "0,00", "cofins": "0,00", "csll": "0,00", "inss": "0,00",
+    "total_retencoes": "146,30", "valor_liquido": "4.033,70", "texto_extra": "",
+}
 
 
 def build_nfse_pdf(**kw) -> bytes:
@@ -71,14 +71,14 @@ def build_nfse_pdf(**kw) -> bytes:
     return buf.getvalue()
 
 
-DANFE_PADRAO = dict(
-    emitente="METALÚRGICA VALE NORTE LTDA", emitente_cnpj="09.182.736/0001-00",
-    destinatario="GRUPO ANDRADE DISTRIBUIÇÃO S.A.", destinatario_cnpj="18.473.629/0001-14",
-    numero="118.301", serie="1", emissao="12/12/2026",
-    chave="4326 1209 1827 3600 0100 5500 1000 1183 0112 3456 7808",
-    itens=[("Chapa de aço SAE 1020 3mm", "80", "402,50", "32.200,00"), ("Cantoneira 1 x 1/8", "150", "28,00", "4.200,00")],
-    valor_produtos="36.400,00", valor_total="36.400,00", vencimento="15/01/2027", texto_extra="",
-)
+DANFE_PADRAO = {
+    "emitente": "METALÚRGICA VALE NORTE LTDA", "emitente_cnpj": "09.182.736/0001-00",
+    "destinatario": "GRUPO ANDRADE DISTRIBUIÇÃO S.A.", "destinatario_cnpj": "18.473.629/0001-14",
+    "numero": "118.301", "serie": "1", "emissao": "12/12/2026",
+    "chave": "4326 1209 1827 3600 0100 5500 1000 1183 0112 3456 7808",
+    "itens": [("Chapa de aço SAE 1020 3mm", "80", "402,50", "32.200,00"), ("Cantoneira 1 x 1/8", "150", "28,00", "4.200,00")],
+    "valor_produtos": "36.400,00", "valor_total": "36.400,00", "vencimento": "15/01/2027", "texto_extra": "",
+}
 
 
 def build_danfe_pdf(**kw) -> bytes:
