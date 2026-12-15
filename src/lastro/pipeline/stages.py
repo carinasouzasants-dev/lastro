@@ -16,7 +16,7 @@ from lastro.classification import classify
 from lastro.erp_sim.client import ErpRejected, PayableIn
 from lastro.extraction.extract import extract_document
 from lastro.extraction.prompts import CLASSIFY_VERSION, PROMPT_VERSIONS, build_classify_prompt
-from lastro.extraction.schemas import KINDS, Classificacao
+from lastro.extraction.schemas import KINDS, LABELS, Classificacao
 from lastro.grounding import locate
 from lastro.llm.provider import LlmBadOutput, LlmNotConfigured, LlmUnavailable
 from lastro.llm.recorder import call_llm
@@ -74,7 +74,7 @@ def _extract_pdf(session: Session, doc: Document, deps: "Deps") -> None:
     existing = {f.name: f for f in session.scalars(select(ExtractedField).where(ExtractedField.document_id == doc.id))}
     version = PROMPT_VERSIONS[doc.doc_type]
     for v in values:
-        ev = locate(pdf, value=v.value, quote=v.quote, kind=v.kind) if v.value else None
+        ev = locate(pdf, value=v.value, quote=v.quote, kind=v.kind, label=LABELS[v.name]) if v.value else None
         f = existing.get(v.name) or ExtractedField(document_id=doc.id, name=v.name, source=FieldSource.modelo)
         if f.source == FieldSource.pessoa:
             continue  # o que a pessoa corrigiu não é sobrescrito por um reprocessamento

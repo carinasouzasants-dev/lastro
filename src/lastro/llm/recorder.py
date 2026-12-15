@@ -31,7 +31,7 @@ def get_provider(settings) -> LlmProvider:
     if settings.llm_provider == "fake":
         from lastro.llm.demo import demo_provider
 
-        return demo_provider()
+        return demo_provider(settings.demo_gabarito) if settings.demo_gabarito else demo_provider()
     from lastro.llm.gemini import GeminiProvider
 
     return GeminiProvider(api_key=settings.gemini_api_key, model=settings.gemini_model)

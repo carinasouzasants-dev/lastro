@@ -8,7 +8,8 @@ RUN npm run build
 
 # Estágio 2: API e worker
 FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 WEB_DIST=/app/web/dist UPLOAD_DIR=/app/data/uploads
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 WEB_DIST=/app/web/dist UPLOAD_DIR=/app/data/uploads \
+    DEMO_GABARITO=/app/examples/gabarito.json
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por \
@@ -20,6 +21,7 @@ RUN pip install --no-cache-dir .
 COPY alembic.ini ./
 COPY migrations/ migrations/
 COPY --from=web /web/dist web/dist
+COPY examples/ examples/
 RUN mkdir -p /app/data/uploads && chown -R lastro /app/data
 USER lastro
 EXPOSE 8000

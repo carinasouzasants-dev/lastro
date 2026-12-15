@@ -115,3 +115,10 @@ def test_xml_aprovado_depois_do_cadastro(analista, make_doc, proc, db_session, f
     db_session.add(ErpSupplier(cnpj="11222333000181", name="Gráfica Ponto Certo Ltda", active=True))
     db_session.flush()
     assert analista.post(f"/api/documents/{doc.id}/aprovar").json()["status"] == "APROVADO"
+
+
+def test_linha_da_nfse_mostra_o_valor_a_pagar(analista, run, make_doc):
+    doc = make_doc(build_nfse_pdf(), "nfse.pdf")
+    run(doc.id, FakeProvider(responder(NFSE_OK)))
+    (row,) = analista.get("/api/documents").json()["itens"]
+    assert row["valor"] == "4033.70"

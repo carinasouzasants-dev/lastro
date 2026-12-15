@@ -197,7 +197,7 @@ export function DocumentReview({ doc, onChange, onBack }: {
                     <span>
                       {h.evento === "transicao" && h.para ? (STEP[h.para] ?? <StatusBadge status={h.para} />) : EVENT[h.evento] ?? h.evento}
                       {h.evento === "campo_corrigido" && (
-                        <span className="text-ink-3"> · {label(String(h.dados.campo))}: {String(h.dados.antes || "vazio")} → {String(h.dados.depois)}</span>
+                        <span className="text-ink-3"> · {label(String(h.dados.campo))}: {h.dados.antes ? show({ valor: String(h.dados.antes), tipo: byName[String(h.dados.campo)]?.tipo ?? "text" }) : "vazio"} → {show({ valor: String(h.dados.depois), tipo: byName[String(h.dados.campo)]?.tipo ?? "text" })}</span>
                       )}
                       <span className="text-ink-3"> · {h.autor}</span>
                     </span>

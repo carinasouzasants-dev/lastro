@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     llm_provider: Literal["gemini", "fake"] = "gemini"
+    demo_gabarito: Path | None = None
 
     @property
     def is_local(self) -> bool:

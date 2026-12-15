@@ -37,3 +37,29 @@ test("da nota recebida ao lançamento no ERP", async ({ page, request }) => {
   await page.getByTestId("upload-input").setInputFiles([BOA]);
   await expect(page.getByText("nfe_vale_norte_118204.xml já tinha sido recebido")).toBeVisible();
 });
+
+test("NFS-e escaneada: o modelo erra um dígito, a pessoa corrige e aprova", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("E-mail").fill("marina@lastro.dev");
+  await page.getByLabel("Senha").fill("demo1234");
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  await page.getByTestId("upload-input").setInputFiles([ex("nfse_escaneada_conecta_7731.pdf")]);
+  await expect(page.getByText("1 documento(s) recebido(s)")).toBeVisible();
+  await expect(page.getByText("Não achei no documento: valor do serviço (R$ 2.910,00).")).toBeVisible({ timeout: 60_000 });
+
+  await page.getByRole("button", { name: "CONECTA TELECOM S.A." }).click();
+  await expect(page.getByText("O que precisa de atenção")).toBeVisible();
+  await page.getByRole("button", { name: /^CNPJ do emitente/ }).click();
+  await expect(page.getByTestId("box-emitente_cnpj")).toHaveAttribute("data-selected", "true");
+
+  await page.getByRole("button", { name: /^Valor do serviço/ }).click();
+  await page.getByRole("button", { name: "Corrigir campo" }).click();
+  const input = page.getByLabel("Novo valor para Valor do serviço");
+  await input.fill("2.190,00");
+  await input.press("Enter");
+  await expect(page.getByText("O que precisa de atenção")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Aprovar e lançar" }).click();
+  await expect(page.getByText("Lançado").first()).toBeVisible({ timeout: 30_000 });
+});

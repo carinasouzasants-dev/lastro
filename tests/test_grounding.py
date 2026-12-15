@@ -59,3 +59,12 @@ def test_escaneado_com_ocr():
     pdf = read_pdf(scan(build_nfse_pdf()))
     assert locate(pdf, value="4180.00", quote=None, kind="money") is not None
     assert locate(pdf, value="27361584000187", quote=None, kind="cnpj") is not None
+
+
+def test_valor_repetido_fica_perto_do_rotulo():
+    pdf = read_pdf(build_nfse_pdf(valor_servico="2.190,00", valor_liquido="2.190,00", iss_retido="0,00", irrf="0,00",
+                                  total_retencoes="0,00"), ocr=None)
+    servico = locate(pdf, value="2190.00", quote=None, kind="money", label="valor do serviço")
+    liquido = locate(pdf, value="2190.00", quote=None, kind="money", label="valor líquido")
+    assert liquido.bbox["y0"] > servico.bbox["y0"] + 0.03      # o líquido está mais abaixo na página
+    assert liquido.bbox["x0"] > 0.45                            # e na metade direita, embaixo do rótulo dele

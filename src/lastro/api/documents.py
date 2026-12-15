@@ -85,7 +85,7 @@ TABS: dict[str, set[Status] | None] = {
     "descartados": {Status.DESCARTADO},
 }
 PAGE = 50
-_ROW_FIELDS = ("emitente_nome", "emitente_cnpj", "numero", "valor_total", "vencimento")
+_ROW_FIELDS = ("emitente_nome", "emitente_cnpj", "numero", "valor_total", "valor_liquido", "valor_servico", "vencimento")
 
 
 def _fields_for(session, ids: list) -> dict:
@@ -103,7 +103,8 @@ def _row(doc: Document, f: dict) -> DocumentRow:
     return DocumentRow(
         id=str(doc.id), filename=doc.filename, recebido_em=doc.received_at.isoformat(),
         tipo=doc.doc_type.value if doc.doc_type else None, fornecedor=f.get("emitente_nome"),
-        fornecedor_cnpj=f.get("emitente_cnpj"), numero=f.get("numero"), valor=f.get("valor_total"),
+        fornecedor_cnpj=f.get("emitente_cnpj"), numero=f.get("numero"),
+        valor=f.get("valor_total") or f.get("valor_liquido") or f.get("valor_servico") or None,
         vencimento=f.get("vencimento") or None, status=doc.status.value,
         pendencia=doc.status_reason if pending else None,
     )
