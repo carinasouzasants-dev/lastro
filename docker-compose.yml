@@ -1,3 +1,15 @@
+x-app: &app
+  build: .
+  environment:
+    DATABASE_URL: postgresql+psycopg://lastro:lastro@db:5432/lastro
+    REDIS_URL: redis://redis:6379/0
+    ERP_URL: http://api:8000/erp
+    COMPANY_CNPJ: "18473629000114"
+    SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-fora-da-demonstracao}
+    ENV: ${ENV:-local}
+  volumes:
+    - uploads:/app/data/uploads
+
 services:
   db:
     image: postgres:17
@@ -20,5 +32,30 @@ services:
       interval: 3s
       retries: 20
 
+  migrate:
+    <<: *app
+    command: sh -c "alembic upgrade head && python -m lastro.seed"
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 3s
+      retries: 30
+
+  worker:
+    <<: *app
+    command: rq worker documentos --with-scheduler --url redis://redis:6379/0
+    depends_on:
+      api: {condition: service_healthy}
+
 volumes:
   pgdata:
+  uploads:

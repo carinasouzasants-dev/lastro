@@ -1,0 +1,9 @@
+.venv
+.git
+.superpowers
+**/node_modules
+web/dist
+data
+**/__pycache__
+.env
+e2e/test-results

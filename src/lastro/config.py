@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     session_hours: int = 8
     env: str = "local"
+    web_dist: Path | None = None
 
     @property
     def is_local(self) -> bool:

@@ -39,3 +39,45 @@ jobs:
         run: ruff check .
       - name: Testes
         run: pytest
+
+  interface:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Testes da interface
+        run: npm test
+      - name: Tipos e build
+        run: npm run build
+
+  ponta-a-ponta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [api, interface]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir o sistema
+        run: docker compose up -d --build --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Fluxo no navegador
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Logs do sistema
+        if: failure()
+        run: docker compose logs --no-color

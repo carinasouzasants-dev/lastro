@@ -45,8 +45,8 @@ def create_app(settings: Settings | None = None, *, serve_web: bool = True) -> F
             return JSONResponse(body, status_code=503)
         return body
 
-    if serve_web and (WEB_DIST / "index.html").is_file():
-        dist = WEB_DIST.resolve()
+    dist = (settings.web_dist or WEB_DIST).resolve()
+    if serve_web and (dist / "index.html").is_file():
         if (dist / "assets").is_dir():
             app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
