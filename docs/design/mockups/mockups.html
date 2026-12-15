@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lastro</title>
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/400.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/500.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-sans/600.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-mono/400.css">
+<link rel="stylesheet" href="node_modules/@fontsource/ibm-plex-mono/500.css">
+<style>
+:root{
+  --navy:#13294B; --navy-2:#1C3760; --navy-line:#2A4570; --navy-text:#B9C6DA;
+  --blue:#1F4E9A; --blue-soft:#E8EEF8;
+  --canvas:#F3F5F8; --surface:#FFFFFF; --line:#D9DEE6; --line-2:#E9ECF1;
+  --ink:#1B2430; --ink-2:#4A5568; --ink-3:#6B7686;
+  --ok:#1E7B4F; --ok-soft:#E7F3EC; --warn:#9A6200; --warn-soft:#FBF1DE; --bad:#B42318; --bad-soft:#FBEAE8;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:"IBM Plex Sans",sans-serif;color:var(--ink);background:var(--canvas);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.app{display:grid;grid-template-columns:232px 1fr;height:100vh}
+/* barra lateral */
+.side{background:var(--navy);color:var(--navy-text);display:flex;flex-direction:column}
+.brand{padding:20px 20px 18px;border-bottom:1px solid var(--navy-line)}
+.brand b{display:block;color:#fff;font-size:17px;font-weight:600;letter-spacing:.2px}
+.brand span{font-size:12px}
+.co{margin:14px 12px 6px;padding:9px 10px;border:1px solid var(--navy-line);border-radius:4px;font-size:12.5px;color:#DDE5F0}
+.co small{display:block;color:var(--navy-text);font-size:11.5px}
+nav{padding:8px 0;flex:1}
+nav h6{font-size:11.5px;font-weight:500;color:#7F93B3;padding:14px 20px 6px}
+nav a{display:flex;justify-content:space-between;padding:7px 20px;color:var(--navy-text);text-decoration:none;font-size:13.5px;border-left:3px solid transparent}
+nav a.on{background:var(--navy-2);color:#fff;border-left-color:#7FA6E6}
+nav a em{font-style:normal;font-size:12px;color:#8FA3C2}
+nav a.on em{color:#fff}
+nav a em.due{color:#F2C46D;font-weight:600}
+.me{padding:14px 20px;border-top:1px solid var(--navy-line);font-size:12.5px}
+.me b{color:#fff;font-weight:500;display:block}
+/* área principal */
+main{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.top{height:56px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 24px;gap:16px}
+.crumb{font-size:13px;color:var(--ink-3)}
+.crumb b{color:var(--ink);font-weight:500}
+.top .sp{flex:1}
+.search{width:320px;height:32px;border:1px solid var(--line);border-radius:4px;padding:0 10px;font:inherit;font-size:13px;color:var(--ink-3);display:flex;align-items:center}
+.btn{height:32px;padding:0 14px;border-radius:4px;border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ghost{border-color:transparent;color:var(--ink-2)}
+.content{padding:20px 24px;overflow:hidden;flex:1}
+h1{font-size:20px;font-weight:600;letter-spacing:-.1px}
+.sub{color:var(--ink-3);font-size:13px;margin-top:2px}
+/* abas de estado */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin:16px 0 0}
+.tabs a{white-space:nowrap;padding:9px 14px;font-size:13.5px;color:var(--ink-2);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:500}
+.tabs a span{color:var(--ink-3);margin-left:6px;font-size:12.5px}
+.tabs a.on span{color:var(--blue)}
+.bar{display:flex;gap:8px;align-items:center;padding:12px 0}
+.sel{height:30px;border:1px solid var(--line);border-radius:4px;padding:0 10px;font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:6px;background:#fff}
+.sel b{color:var(--ink);font-weight:500}
+/* tabela */
+.tbl{background:var(--surface);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:500;color:var(--ink-3);text-align:left;padding:9px 12px;background:#F7F8FA;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line-2);font-size:13px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+tr.hl td{background:var(--blue-soft)}
+.r{text-align:right}
+.cb{width:14px;height:14px;border:1px solid #B5BECB;border-radius:2px;display:inline-block;vertical-align:middle}
+.cb.on{background:var(--blue);border-color:var(--blue)}
+.sup b{font-weight:500;display:block}
+.sup span{color:var(--ink-3);font-size:12px}
+.type{font-size:12px;color:var(--ink-2);border:1px solid var(--line);border-radius:3px;padding:1px 6px}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500}
+.st i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.st.ok{color:var(--ok)} .st.ok i{background:var(--ok)}
+.st.warn{color:var(--warn)} .st.warn i{background:#D9921A}
+.st.bad{color:var(--bad)} .st.bad i{background:var(--bad)}
+.st.blue{color:var(--blue)} .st.blue i{background:var(--blue)}
+.st.gray{color:var(--ink-2)} .st.gray i{background:#98A2B3}
+.why{color:var(--ink-2);font-size:12.5px;white-space:normal;min-width:190px;max-width:240px}
+.foot{display:flex;justify-content:space-between;padding:10px 12px;font-size:12.5px;color:var(--ink-3);border-top:1px solid var(--line);background:#FAFBFC}
+/* documento */
+.doc{display:grid;grid-template-columns:1fr 440px;height:100%;}
+.viewer{background:#E4E8EE;border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.vbar{height:40px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;font-size:12.5px;color:var(--ink-2)}
+.vbar .sp{flex:1}
+.pagewrap{flex:1;overflow:hidden;padding:22px;display:flex;justify-content:center}
+.page{width:640px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.12);padding:26px 30px;font-size:11px;color:#222;position:relative;font-family:"IBM Plex Sans",sans-serif;height:fit-content}
+.page .hd{display:grid;grid-template-columns:1fr 170px;border:1px solid #444}
+.page .hd > div{padding:8px 10px}
+.page .hd > div + div{border-left:1px solid #444;text-align:center}
+.page .t{font-weight:600;font-size:12.5px}
+.page .box{border:1px solid #444;border-top:0;padding:7px 10px}
+.page .lab{font-size:8.5px;color:#555;text-transform:uppercase;letter-spacing:.3px}
+.page .val{font-size:11px}
+.page .grid2{display:grid;grid-template-columns:1fr 1fr}
+.page .grid4{display:grid;grid-template-columns:repeat(4,1fr)}
+.page .grid4 > div,.page .grid2 > div{padding:6px 10px}
+.page .grid4 > div + div,.page .grid2 > div + div{border-left:1px solid #444}
+.mark{position:relative;outline:2px solid var(--blue);outline-offset:1px;border-radius:2px;background:rgba(31,78,154,.06)}
+.mark.w{outline-color:#D9921A;background:rgba(217,146,26,.10)}
+.mark.cur{outline-width:3px;background:rgba(31,78,154,.12)}
+.mark:not(.cur) .tag{display:none}
+.mark .tag{position:absolute;top:-17px;left:-2px;background:var(--blue);color:#fff;font-size:9.5px;padding:1px 5px;border-radius:2px 2px 0 0;white-space:nowrap;font-family:"IBM Plex Sans"}
+.mark.w .tag{background:#B7790A}
+.panel{background:var(--surface);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.ph{padding:16px 20px 0;border-bottom:1px solid var(--line)}
+.ph .row{display:flex;justify-content:space-between;align-items:flex-start}
+.ph h2{font-size:16px;font-weight:600}
+.ph .meta{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+.ph .tabs{border:0;margin-top:12px}
+.pb{padding:14px 20px;overflow:hidden;flex:1}
+.alert{border:1px solid #E7C98E;background:var(--warn-soft);border-radius:4px;padding:10px 12px;font-size:12.5px;color:#5C3D00;margin-bottom:14px}
+.alert b{display:block;font-weight:600;margin-bottom:2px;color:#7A4E00}
+.grp{font-size:12px;font-weight:600;color:var(--ink-2);margin:12px 0 4px}
+.f{display:grid;grid-template-columns:130px 1fr 18px;gap:8px;align-items:center;padding:6px 8px;border-radius:3px;font-size:13px}
+.f .k{color:var(--ink-3);font-size:12.5px}
+.f .v{font-weight:500}
+.f .src{display:block;font-weight:400;font-size:11.5px;color:var(--ink-3)}
+.f.on{background:var(--blue-soft);box-shadow:inset 3px 0 0 var(--blue)}
+.f.w{background:var(--warn-soft)}
+.ic{font-size:13px;text-align:center}
+.ic.ok{color:var(--ok)} .ic.w{color:#B7790A}
+.match{border:1px solid var(--line);border-radius:4px;margin-top:14px}
+.match h4{font-size:12.5px;font-weight:600;padding:8px 12px;border-bottom:1px solid var(--line);background:#F7F8FA;display:flex;justify-content:space-between}
+.match h4 span{font-weight:500;color:var(--ok)}
+.match table td,.match table th{padding:6px 12px;font-size:12.5px}
+.actions{border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;justify-content:flex-end;background:#FAFBFC}
+.kbd{font-family:"IBM Plex Mono";font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;color:var(--ink-3);background:#fff}
+/* painel */
+.kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;background:var(--surface);border:1px solid var(--line);border-radius:4px;margin-top:16px}
+.kpi{padding:14px 18px}
+.kpi + .kpi{border-left:1px solid var(--line)}
+.kpi .l{font-size:12.5px;color:var(--ink-2)}
+.kpi .n{font-size:26px;font-weight:600;margin-top:4px;letter-spacing:-.3px}
+.kpi .d{font-size:12px;color:var(--ink-3);margin-top:2px}
+.kpi.first{box-shadow:inset 3px 0 0 var(--ok)}
+.kpi.first .n{color:var(--ok)}
+.cards{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-top:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.card h3{font-size:13.5px;font-weight:600;padding:12px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.card h3 span{font-weight:400;font-size:12px;color:var(--ink-3)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink-2);padding:10px 16px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:1fr 120px 44px;gap:10px;align-items:center;padding:7px 16px;font-size:12.5px}
+.hbar .t{height:8px;background:var(--line-2);border-radius:2px;overflow:hidden}
+.hbar .t i{display:block;height:100%;background:#5B7DB8}
+.screen{display:none}
+.screen.on{display:contents}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><b>Lastro</b><span>Contas a pagar</span></div>
+    <div class="co">Grupo Andrade Distribuição S.A.<small>CNPJ 18.473.629/0001-14</small></div>
+    <nav>
+      <h6>Operação</h6>
+      <a href="#" data-n="inbox">Caixa de entrada <em>248</em></a>
+      <a href="#" data-n="review">Revisão <em class="due">14</em></a>
+      <a href="#">Aprovações <em class="due">6</em></a>
+      <a href="#">Exceções <em>3</em></a>
+      <h6>Acompanhamento</h6>
+      <a href="#" data-n="dash">Painel</a>
+      <a href="#">Auditoria</a>
+      <h6>ERP</h6>
+      <a href="#">Fornecedores</a>
+      <a href="#">Pedidos de compra</a>
+      <a href="#">Lançamentos</a>
+      <h6>Administração</h6>
+      <a href="#">Alçadas e regras</a>
+      <a href="#">Usuários</a>
+    </nav>
+    <div class="me"><b>Marina Lopes</b>Analista de contas a pagar</div>
+  </aside>
+
+  <main>
+  <!-- CAIXA DE ENTRADA -->
+  <section class="screen" id="inbox">
+    <div class="top"><div class="crumb"><b>Caixa de entrada</b></div><div class="sp"></div><div class="search">Buscar por fornecedor, CNPJ, número ou valor</div><button class="btn pri">Enviar documentos</button></div>
+    <div class="content">
+      <h1>Caixa de entrada</h1>
+      <div class="sub">Documentos recebidos nos últimos 30 dias, por upload, pela pasta de rede e por ap@grupoandrade.com.br</div>
+      <div class="tabs">
+        <a href="#">Todos<span>248</span></a><a href="#" class="on">Precisam de ação<span>20</span></a><a href="#">Prontos para lançar<span>9</span></a><a href="#">Lançados<span>213</span></a><a href="#">Falhas<span>2</span></a><a href="#">Descartados<span>4</span></a>
+      </div>
+      <div class="bar">
+        <div class="sel">Tipo <b>Todos</b></div><div class="sel">Vencimento <b>Próximos 15 dias</b></div><div class="sel">Responsável <b>Qualquer</b></div>
+        <div style="flex:1"></div>
+        <span style="font-size:12.5px;color:var(--ink-3)">2 selecionados</span><button class="btn">Atribuir</button><button class="btn">Enviar para aprovação</button>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th><span class="cb"></span></th><th>Recebido</th><th>Tipo</th><th>Fornecedor</th><th>Número</th><th class="r">Valor (R$)</th><th>Vencimento</th><th>Situação</th><th>Pendência</th><th>Resp.</th></tr></thead>
+        <tbody class="num">
+<tr class="hl"><td><span class="cb on"></span></td><td>15/12<br><span style="color:var(--ink-3);font-size:12px">09:42</span></td><td><span class="type">NFS-e</span></td><td class="sup"><b>Contabilidade Ribeiro & Sá</b><span class="mono">27.361.584/0001-87</span></td><td>4821</td><td class="r">4.180,00</td><td>10/01/2027</td><td><span class="st warn"><i></i>Em revisão</span></td><td class="why">ISS retido diverge do calculado</td><td>ML</td></tr>
+<tr class="hl"><td><span class="cb on"></span></td><td>15/12<br><span style="color:var(--ink-3);font-size:12px">09:40</span></td><td><span class="type">NF-e</span></td><td class="sup"><b>Metalúrgica Vale Norte Ltda</b><span class="mono">09.182.736/0001-00</span></td><td>118.204</td><td class="r">38.920,50</td><td>14/01/2027</td><td><span class="st blue"><i></i>Aguardando aprovação</span></td><td class="why">Acima da alçada de R$ 10.000,00</td><td>PR</td></tr>
+<tr><td><span class="cb"></span></td><td>15/12<br><span style="color:var(--ink-3);font-size:12px">08:57</span></td><td><span class="type">Boleto</span></td><td class="sup"><b>Transportes Pampa Sul Ltda</b><span class="mono">55.017.392/0001-93</span></td><td>3391-02</td><td class="r">2.415,30</td><td>20/12/2026</td><td><span class="st bad"><i></i>Bloqueado</span></td><td class="why">Valor da linha digitável: 2.451,30</td><td>ML</td></tr>
+<tr><td><span class="cb"></span></td><td>15/12<br><span style="color:var(--ink-3);font-size:12px">08:31</span></td><td><span class="type">NF-e</span></td><td class="sup"><b>Embalagens Serra Azul S.A.</b><span class="mono">33.819.047/0001-30</span></td><td>77.510</td><td class="r">6.204,00</td><td>05/01/2027</td><td><span class="st warn"><i></i>Exceção</span></td><td class="why">12 unidades faturadas, 10 recebidas</td><td>—</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">17:12</span></td><td><span class="type">Fatura</span></td><td class="sup"><b>Conecta Telecom S.A.</b><span class="mono">46.205.718/0001-15</span></td><td>FT-2026-11</td><td class="r">1.289,90</td><td>22/12/2026</td><td><span class="st warn"><i></i>Em revisão</span></td><td class="why">Documento escaneado, vencimento ilegível</td><td>—</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">16:48</span></td><td><span class="type">NFS-e</span></td><td class="sup"><b>Limpa Bem Serviços Ltda</b><span class="mono">70.912.835/0001-01</span></td><td>2290</td><td class="r">7.850,00</td><td>28/12/2026</td><td><span class="st bad"><i></i>Bloqueado</span></td><td class="why">Provável duplicata de 2290, lançada em 02/12</td><td>ML</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">15:03</span></td><td><span class="type">NF-e</span></td><td class="sup"><b>Metalúrgica Vale Norte Ltda</b><span class="mono">09.182.736/0001-00</span></td><td>118.177</td><td class="r">12.400,00</td><td>07/01/2027</td><td><span class="st blue"><i></i>Aguardando aprovação</span></td><td class="why">Acima da alçada de R$ 10.000,00</td><td>PR</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">14:20</span></td><td><span class="type">Boleto</span></td><td class="sup"><b>Gráfica Ponto Certo Ltda</b><span class="mono">27.361.584/0001-87</span></td><td>88412</td><td class="r">640,00</td><td>18/12/2026</td><td><span class="st warn"><i></i>Em revisão</span></td><td class="why">Fornecedor sem cadastro no ERP</td><td>—</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">11:36</span></td><td><span class="type">NFS-e</span></td><td class="sup"><b>Contabilidade Ribeiro & Sá</b><span class="mono">27.361.584/0001-87</span></td><td>4807</td><td class="r">4.180,00</td><td>10/12/2026</td><td><span class="st warn"><i></i>Em revisão</span></td><td class="why">Vencimento já passou</td><td>ML</td></tr>
+<tr><td><span class="cb"></span></td><td>14/12<br><span style="color:var(--ink-3);font-size:12px">10:02</span></td><td><span class="type">PDF</span></td><td class="sup"><b>Não identificado</b><span>digitalizacao_0312.pdf</span></td><td>—</td><td class="r">—</td><td>—</td><td><span class="st gray"><i></i>Falhou</span></td><td class="why">Página em branco, nada para ler</td><td>—</td></tr>
+<tr><td><span class="cb"></span></td><td>13/12<br><span style="color:var(--ink-3);font-size:12px">18:25</span></td><td><span class="type">NF-e</span></td><td class="sup"><b>Embalagens Serra Azul S.A.</b><span class="mono">33.819.047/0001-30</span></td><td>77.488</td><td class="r">18.012,75</td><td>02/01/2027</td><td><span class="st blue"><i></i>Aguardando aprovação</span></td><td class="why">Acima da alçada de R$ 10.000,00</td><td>PR</td></tr>
+        </tbody>
+      </table>
+      <div class="foot"><span>Mostrando 11 de 20</span><span>Total em aberto nesta lista: R$ 98.112,45</span></div></div>
+    </div>
+  </section>
+
+  <!-- DOCUMENTO -->
+  <section class="screen" id="review">
+    <div class="top"><div class="crumb">Caixa de entrada &nbsp;/&nbsp; <b>NFS-e 4821</b></div><div class="sp"></div><span style="font-size:12.5px;color:var(--ink-3)">3 de 14 em revisão</span><button class="btn">Anterior</button><button class="btn">Próximo</button></div>
+    <div class="doc">
+      <div class="viewer">
+        <div class="vbar"><span>nfse_4821_ribeiro_sa.pdf</span><span>Página 1 de 1</span><div class="sp"></div><span>Texto do PDF, sem OCR</span><span>100%</span></div>
+        <div class="pagewrap"><div class="page">
+          <div class="hd"><div><div class="t">PREFEITURA MUNICIPAL DE CANOAS</div>Secretaria Municipal da Fazenda<br><b>NOTA FISCAL DE SERVIÇOS ELETRÔNICA — NFS-e</b></div><div><div class="lab">Número da nota</div><div style="font-size:15px;font-weight:600">00004821</div><div class="lab" style="margin-top:4px">Emissão</div>11/12/2026 14:22</div></div>
+          <div class="box"><div class="lab">Prestador de serviços</div><div class="val"><b>CONTABILIDADE RIBEIRO &amp; SÁ LTDA</b></div><div class="val">CNPJ: <span class="mark"><span class="tag">CNPJ do emitente</span>27.361.584/0001-87</span> &nbsp; Inscrição municipal: 0412873</div><div class="val">Rua Tiradentes, 450, sala 304, Centro, Canoas/RS</div></div>
+          <div class="box"><div class="lab">Tomador de serviços</div><div class="val"><b>GRUPO ANDRADE DISTRIBUIÇÃO S.A.</b></div><div class="val">CNPJ: <span class="mark"><span class="tag">CNPJ do destinatário</span>18.473.629/0001-14</span></div><div class="val">Av. Guilherme Schell, 2100, Centro, Canoas/RS</div></div>
+          <div class="box"><div class="lab">Discriminação dos serviços</div><div class="val" style="min-height:70px">Serviços de assessoria contábil e fiscal referentes à competência novembro/2026, conforme contrato 2025/118.<br>Pedido de compra: PC-2026-0912<br><br>Vencimento: <span class="mark"><span class="tag">Vencimento</span>10/01/2027</span></div></div>
+          <div class="box"><div class="lab">Código do serviço</div><div class="val">17.19 — Contabilidade, inclusive serviços técnicos e auxiliares</div></div>
+          <div class="grid4" style="border:1px solid #444;border-top:0"><div><div class="lab">Valor do serviço</div><div class="val"><span class="mark cur"><span class="tag">Valor do serviço</span>R$ 4.180,00</span></div></div><div><div class="lab">Base de cálculo</div><div class="val">R$ 4.180,00</div></div><div><div class="lab">Alíquota ISS</div><div class="val">2,00%</div></div><div><div class="lab">ISS retido</div><div class="val"><span class="mark w"><span class="tag">ISS retido</span>R$ 85,60</span></div></div></div>
+          <div class="grid4" style="border:1px solid #444;border-top:0"><div><div class="lab">PIS</div><div class="val">R$ 0,00</div></div><div><div class="lab">COFINS</div><div class="val">R$ 0,00</div></div><div><div class="lab">IRRF</div><div class="val">R$ 62,70</div></div><div><div class="lab">CSLL</div><div class="val">R$ 0,00</div></div></div>
+          <div class="grid2" style="border:1px solid #444;border-top:0"><div><div class="lab">Total de retenções</div><div class="val">R$ 148,30</div></div><div><div class="lab">Valor líquido</div><div class="val" style="font-weight:600">R$ 4.031,70</div></div></div>
+          <div style="font-size:8.5px;color:#777;margin-top:10px">Documento fictício, gerado para demonstração. Código de verificação: 8F3A-2C91-77DE</div>
+        </div></div>
+      </div>
+      <div class="panel">
+        <div class="ph">
+          <div class="row"><div><h2>Contabilidade Ribeiro &amp; Sá</h2><div class="meta">NFS-e 4821 · recebida por e-mail em 15/12 às 09:42</div></div><span class="st warn" style="margin-top:3px"><i></i>Em revisão</span></div>
+          <div class="tabs"><a href="#" class="on">Campos</a><a href="#">Validações<span>9 de 10</span></a><a href="#">Conferência</a><a href="#">Histórico</a></div>
+        </div>
+        <div class="pb num">
+          <div class="alert"><b>ISS retido não confere</b>2,00% de R$ 4.180,00 é R$ 83,60. O documento declara R$ 85,60. Confirme o valor com o prestador ou corrija se a leitura estiver errada.</div>
+          <div class="grp">Emitente</div>
+          <div class="f"><span class="k">CNPJ</span><span class="v mono">27.361.584/0001-87<span class="src" style="font-family:'IBM Plex Sans'">Cadastrado no ERP desde 03/2025</span></span><span class="ic ok">✓</span></div>
+          <div class="grp">Documento</div>
+          <div class="f"><span class="k">Número</span><span class="v">4821</span><span class="ic ok">✓</span></div>
+          <div class="f"><span class="k">Emissão</span><span class="v">11/12/2026</span><span class="ic ok">✓</span></div>
+          <div class="f"><span class="k">Vencimento</span><span class="v">10/01/2027</span><span class="ic ok">✓</span></div>
+          <div class="grp">Valores</div>
+          <div class="f on"><span class="k">Valor do serviço</span><span class="v">R$ 4.180,00<span class="src">Lido pelo modelo, página 1, igual à base de cálculo</span></span><span class="ic ok">✓</span></div>
+          <div class="f w"><span class="k">ISS retido</span><span class="v">R$ 85,60<span class="src">Esperado R$ 83,60</span></span><span class="ic w">!</span></div>
+          <div class="f"><span class="k">IRRF</span><span class="v">R$ 62,70</span><span class="ic ok">✓</span></div>
+          <div class="f"><span class="k">Valor líquido</span><span class="v">R$ 4.031,70</span><span class="ic ok">✓</span></div>
+          <div class="match">
+            <h4>Pedido PC-2026-0912<span>Confere</span></h4>
+            <table><tr><th></th><th class="r">Pedido</th><th class="r">Aceite</th><th class="r">Nota</th></tr>
+            <tr><td>Assessoria contábil nov/26</td><td class="r">4.180,00</td><td class="r">4.180,00</td><td class="r">4.180,00</td></tr></table>
+          </div>
+        </div>
+        <div class="actions"><button class="btn ghost">Descartar</button><button class="btn">Corrigir campo <span class="kbd">E</span></button><button class="btn pri">Aprovar e lançar <span class="kbd" style="background:transparent;color:#C9D6EE;border-color:#5577B0">A</span></button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAINEL -->
+  <section class="screen" id="dash">
+    <div class="top"><div class="crumb"><b>Painel</b></div><div class="sp"></div><div class="sel">Período <b>Últimos 30 dias</b></div><button class="btn">Exportar CSV</button></div>
+    <div class="content num">
+      <h1>Painel</h1>
+      <div class="sub">1.204 documentos de 16/11 a 15/12/2026</div>
+      <div class="kpis">
+        <div class="kpi first"><div class="l">Lançamentos automáticos corrigidos depois</div><div class="n">0</div><div class="d">de 858 lançados sem revisão</div></div>
+        <div class="kpi"><div class="l">Lançados sem ninguém tocar</div><div class="n">71,3%</div><div class="d">+4,1 p.p. sobre o mês anterior</div></div>
+        <div class="kpi"><div class="l">Tempo até o lançamento</div><div class="n">4 min</div><div class="d">mediana; com revisão, 3 h 10 min</div></div>
+        <div class="kpi"><div class="l">Custo do modelo</div><div class="n">R$ 0,03</div><div class="d">por documento; R$ 36,12 no período</div></div>
+      </div>
+      <div class="cards">
+        <div class="card"><h3>Documentos por dia<span>últimas 3 semanas</span></h3>
+          <div class="legend"><span><i style="background:#1F4E9A"></i>Sem revisão</span><span><i style="background:#9BB3D9"></i>Com revisão</span><span><i style="background:#B42318"></i>Bloqueados</span></div>
+          <svg id="chart" width="100%" height="230" viewBox="0 0 640 230"></svg>
+        </div>
+        <div class="card"><h3>Por que foi para revisão<span>346 documentos</span></h3>
+          <div style="padding:6px 0">
+          <div class="hbar"><span>Fora da alçada, aguardou aprovação</span><span class="t"><i style="width:100%"></i></span><span class="r">118</span></div>
+          <div class="hbar"><span>Campo ilegível em escaneado</span><span class="t"><i style="width:52%"></i></span><span class="r">61</span></div>
+          <div class="hbar"><span>Nota não bate com o pedido</span><span class="t"><i style="width:41%"></i></span><span class="r">48</span></div>
+          <div class="hbar"><span>Retenção diverge do calculado</span><span class="t"><i style="width:31%"></i></span><span class="r">37</span></div>
+          <div class="hbar"><span>Fornecedor sem cadastro</span><span class="t"><i style="width:25%"></i></span><span class="r">29</span></div>
+          <div class="hbar"><span>Provável duplicata</span><span class="t"><i style="width:19%"></i></span><span class="r">22</span></div>
+          <div class="hbar"><span>Boleto diverge da linha digitável</span><span class="t"><i style="width:15%"></i></span><span class="r">18</span></div>
+          <div class="hbar"><span>Outros</span><span class="t"><i style="width:11%"></i></span><span class="r">13</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px"><h3>Acerto da extração por campo<span>conjunto de teste, 15/12/2026, prompts v7</span></h3>
+        <table><thead><tr><th>Tipo</th><th class="r">Documentos</th><th class="r">CNPJ</th><th class="r">Número</th><th class="r">Valor total</th><th class="r">Vencimento</th><th class="r">Retenções</th><th class="r">Linha digitável</th></tr></thead>
+        <tbody><tr><td>NF-e com XML</td><td class="r">120</td><td class="r">100,0%</td><td class="r">100,0%</td><td class="r">100,0%</td><td class="r">100,0%</td><td class="r">—</td><td class="r">—</td></tr>
+        <tr><td>NF-e só PDF</td><td class="r">80</td><td class="r">100,0%</td><td class="r">98,8%</td><td class="r">98,8%</td><td class="r">97,5%</td><td class="r">—</td><td class="r">—</td></tr>
+        <tr><td>NFS-e</td><td class="r">140</td><td class="r">99,3%</td><td class="r">97,1%</td><td class="r">97,9%</td><td class="r">94,3%</td><td class="r">91,4%</td><td class="r">—</td></tr>
+        <tr><td>Boleto</td><td class="r">100</td><td class="r">99,0%</td><td class="r">—</td><td class="r">100,0%</td><td class="r">100,0%</td><td class="r">—</td><td class="r">99,0%</td></tr></tbody></table>
+      </div>
+    </div>
+  </section>
+  </main>
+</div>
+<script>
+const id=(location.hash||'#inbox').slice(1);
+document.getElementById(id).classList.add('on');
+document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.n===id)a.classList.add('on')});
+const svg=document.getElementById('chart'); if(svg){
+ const d=[[38,14,1],[41,17,2],[22,9,0],[8,3,0],[44,15,1],[47,19,2],[45,12,1],[40,16,0],[39,13,1],[24,8,1],[6,2,0],[48,18,2],[51,17,1],[46,14,1],[43,15,0],[42,12,1],[25,9,0],[7,3,0],[50,16,1],[53,18,2],[49,15,1]];
+ const W=640,H=230,L=34,B=196,T=14,max=80,bw=(W-L-10)/d.length; let s='';
+ for(const v of [0,20,40,60,80]){const y=B-(B-T)*v/max;s+=`<line x1="${L}" x2="${W-6}" y1="${y}" y2="${y}" stroke="#E9ECF1"/><text x="${L-6}" y="${y+4}" font-size="10.5" fill="#6B7686" text-anchor="end" font-family="IBM Plex Sans">${v}</text>`}
+ d.forEach((r,i)=>{let y=B;const x=L+i*bw+bw*.18,w=bw*.64;[[r[0],'#1F4E9A'],[r[1],'#9BB3D9'],[r[2],'#B42318']].forEach(([v,c])=>{const h=(B-T)*v/max;y-=h;s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;});
+  if(i%3===0){s+=`<text x="${x+w/2}" y="${B+16}" font-size="10.5" fill="#6B7686" text-anchor="middle" font-family="IBM Plex Sans">${String(25+i>30?25+i-30:25+i).padStart(2,'0')}/${25+i>30?'12':'11'}</text>`}});
+ svg.innerHTML=s;}
+</script>
+</body>
+</html>
