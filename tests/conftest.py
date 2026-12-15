@@ -6,16 +6,67 @@ os.environ.setdefault("COMPANY_CNPJ", "18473629000114")
 os.environ.setdefault("SECRET_KEY", "chave-de-teste")
 os.environ.setdefault("ENV", "test")
 
+from typing import Annotated
+
 import pytest
+from fastapi import Depends
 from fastapi.testclient import TestClient
 
 
 @pytest.fixture
-def client():
+def app(db_session):
     from lastro.api.main import create_app
+    from lastro.auth.deps import require_role
+    from lastro.db import get_session
+    from lastro.models import Role, User
 
-    with TestClient(create_app()) as c:
+    application = create_app()
+
+    def _session():
+        yield db_session
+
+    application.dependency_overrides[get_session] = _session
+
+    @application.get("/api/_teste/so-admin")
+    def so_admin(user: Annotated[User, Depends(require_role(Role.admin))]):
+        return {"ok": True}
+
+    return application
+
+
+@pytest.fixture
+def client(app):
+    with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def seeded_users(db_session):
+    from lastro.seed import seed_users
+
+    seed_users(db_session)
+
+
+@pytest.fixture
+def login_as(app, seeded_users):
+    emails = {"analista": "marina@lastro.dev", "aprovador": "paulo@lastro.dev", "admin": "admin@lastro.dev"}
+    clients = []
+
+    def login(role: str) -> TestClient:
+        c = TestClient(app)
+        r = c.post("/api/auth/login", json={"email": emails[role], "password": "demo1234"})
+        assert r.status_code == 200, r.text
+        clients.append(c)
+        return c
+
+    yield login
+    for c in clients:
+        c.close()
+
+
+@pytest.fixture
+def analista(login_as):
+    return login_as("analista")
 
 
 @pytest.fixture(scope="session")
